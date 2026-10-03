@@ -1,0 +1,44 @@
+# lattice-image
+
+`lattice-image` decodes PNG and JPEG files into immutable, owned straight-alpha
+RGBA8 pixel buffers. It has no Wayland, Vulkan, or UI dependency; callers can
+upload its pixels through any rendering backend. The initial decoder accepts
+images up to 16384 pixels per side and 64 million pixels total.
+
+The canonical public API is a versioned C ABI with opaque image handles. C++
+consumers can use the move-only `lattice::image::Image` wrapper from
+`<lattice/image/image.hpp>`.
+
+## Build
+
+```sh
+meson setup builddir --prefix=/usr
+meson compile -C builddir
+meson install -C builddir
+```
+
+Consumers can depend on the `lattice-image` Meson/pkg-config module and include
+`<lattice/image/image.h>` or `<lattice/image/image.hpp>`.
+
+### C++ example
+
+```cpp
+#include <lattice/image/image.hpp>
+
+lattice::image::Image image;
+std::string error;
+if (!lattice::image::Image::load_file(path, &image, &error)) {
+  // Handle the decode error.
+}
+
+// The C++ wrapper exposes the decoded data without transferring ownership:
+const auto width = image.width();
+const auto height = image.height();
+const auto* rgba = image.rgba();
+const auto byte_count = image.byte_count();
+```
+
+The pixel pointer is valid until the image handle is destroyed. Loading is
+synchronous; applications that need to keep disk I/O off their UI thread can
+decode before starting the event loop and upload the pixels when their window
+renderer is ready.

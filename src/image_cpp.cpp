@@ -1,0 +1,41 @@
+#include <lattice/image/image.hpp>
+
+#include <array>
+
+namespace lattice::image {
+
+bool Image::load_file(std::string_view path, Image* output,
+                      std::string* error) {
+  if (output == nullptr || path.empty()) {
+    if (error != nullptr) *error = "image output and path are required";
+    return false;
+  }
+  try {
+    const std::string path_copy(path);
+    std::array<char, 512> message{};
+    lattice_image* handle = nullptr;
+    const auto result = ::lattice_image_load_file_v1(
+        path_copy.c_str(), &handle, message.data(), message.size());
+    if (result != LATTICE_IMAGE_RESULT_OK) {
+      if (error != nullptr)
+        *error = message[0] == '\0' ? "unable to load image" : message.data();
+      return false;
+    }
+    Image loaded(handle);
+    if (!loaded.valid()) {
+      if (error != nullptr) *error = "image decoder returned invalid pixel data";
+      return false;
+    }
+    *output = std::move(loaded);
+    if (error != nullptr) error->clear();
+    return true;
+  } catch (const std::bad_alloc&) {
+    if (error != nullptr) *error = "out of memory while loading image";
+    return false;
+  } catch (...) {
+    if (error != nullptr) *error = "unexpected error while loading image";
+    return false;
+  }
+}
+
+}  // namespace lattice::image
