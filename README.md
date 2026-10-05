@@ -42,3 +42,7 @@ The pixel pointer is valid until the image handle is destroyed. Loading is
 synchronous; applications that need to keep disk I/O off their UI thread can
 decode before starting the event loop and upload the pixels when their window
 renderer is ready.
+
+## License
+
+Copyright © 2026 Alexei Nasra. This project is licensed under the GNU Lesser General Public License, version 3 or any later version. See [LICENSE](LICENSE) and [COPYING](COPYING).
