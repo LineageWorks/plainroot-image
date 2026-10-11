@@ -1,5 +1,5 @@
 project(
-  'lattice-image',
+  'plainroot-image',
   'cpp',
   version: '0.1.0',
   license: 'LGPL-3.0-or-later',
@@ -16,12 +16,12 @@ png_dep = dependency('libpng', version: '>= 1.6')
 jpeg_dep = dependency('libjpeg', version: '>= 3.0')
 
 image_library = library(
-  'lattice-image',
+  'plainroot-image',
   'src/image.cpp',
   'src/image_cpp.cpp',
   dependencies: [png_dep, jpeg_dep],
   include_directories: include_directories('include'),
-  cpp_args: ['-DLATTICE_IMAGE_BUILD', '-fvisibility-inlines-hidden'],
+  cpp_args: ['-DPLAINROOT_IMAGE_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
   soversion: '0',
   gnu_symbol_visibility: 'hidden',
@@ -29,16 +29,16 @@ image_library = library(
 )
 
 install_headers(
-  'include/lattice/image/image.h',
-  'include/lattice/image/image.hpp',
-  subdir: 'lattice/image',
+  'include/plainroot/image/image.h',
+  'include/plainroot/image/image.hpp',
+  subdir: 'plainroot/image',
 )
 
 pkg = import('pkgconfig')
 pkg.generate(
   image_library,
-  name: 'lattice-image',
-  description: 'PNG and JPEG decoding to owned RGBA8 images for LatticeDesktop',
+  name: 'plainroot-image',
+  description: 'PNG and JPEG decoding to owned RGBA8 images for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
 )

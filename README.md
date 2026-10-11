@@ -1,13 +1,13 @@
-# lattice-image
+# plainroot-image
 
-`lattice-image` decodes PNG and JPEG files into immutable, owned straight-alpha
+`plainroot-image` decodes PNG and JPEG files into immutable, owned straight-alpha
 RGBA8 pixel buffers. It has no Wayland, Vulkan, or UI dependency; callers can
 upload its pixels through any rendering backend. The initial decoder accepts
 images up to 16384 pixels per side and 64 million pixels total.
 
 The canonical public API is a versioned C ABI with opaque image handles. C++
-consumers can use the move-only `lattice::image::Image` wrapper from
-`<lattice/image/image.hpp>`.
+consumers can use the move-only `plainroot::image::Image` wrapper from
+`<plainroot/image/image.hpp>`.
 
 ## Build
 
@@ -17,17 +17,17 @@ meson compile -C builddir
 meson install -C builddir
 ```
 
-Consumers can depend on the `lattice-image` Meson/pkg-config module and include
-`<lattice/image/image.h>` or `<lattice/image/image.hpp>`.
+Consumers can depend on the `plainroot-image` Meson/pkg-config module and include
+`<plainroot/image/image.h>` or `<plainroot/image/image.hpp>`.
 
 ### C++ example
 
 ```cpp
-#include <lattice/image/image.hpp>
+#include <plainroot/image/image.hpp>
 
-lattice::image::Image image;
+plainroot::image::Image image;
 std::string error;
-if (!lattice::image::Image::load_file(path, &image, &error)) {
+if (!plainroot::image::Image::load_file(path, &image, &error)) {
   // Handle the decode error.
 }
 

@@ -1,30 +1,30 @@
-#ifndef LATTICE_IMAGE_IMAGE_HPP
-#define LATTICE_IMAGE_IMAGE_HPP
+#ifndef PLAINROOT_IMAGE_IMAGE_HPP
+#define PLAINROOT_IMAGE_IMAGE_HPP
 
-#include <lattice/image/image.h>
+#include <plainroot/image/image.h>
 
 #include <string>
 #include <string_view>
 #include <utility>
 
-namespace lattice::image {
+namespace plainroot::image {
 
-class LATTICE_IMAGE_API Image final {
+class PLAINROOT_IMAGE_API Image final {
  public:
   Image() noexcept = default;
-  ~Image() { ::lattice_image_destroy(handle_); }
+  ~Image() { ::plainroot_image_destroy(handle_); }
 
   Image(const Image&) = delete;
   Image& operator=(const Image&) = delete;
 
   Image(Image&& other) noexcept
       : handle_(std::exchange(other.handle_, nullptr)),
-        data_(std::exchange(other.data_, lattice_image_data_v1{})) {}
+        data_(std::exchange(other.data_, plainroot_image_data_v1{})) {}
   Image& operator=(Image&& other) noexcept {
     if (this == &other) return *this;
-    ::lattice_image_destroy(handle_);
+    ::plainroot_image_destroy(handle_);
     handle_ = std::exchange(other.handle_, nullptr);
-    data_ = std::exchange(other.data_, lattice_image_data_v1{});
+    data_ = std::exchange(other.data_, plainroot_image_data_v1{});
     return *this;
   }
 
@@ -39,20 +39,20 @@ class LATTICE_IMAGE_API Image final {
   size_t byte_count() const noexcept { return data_.byte_count; }
 
  private:
-  explicit Image(lattice_image* handle) noexcept : handle_(handle) {
+  explicit Image(plainroot_image* handle) noexcept : handle_(handle) {
     data_.struct_size = sizeof(data_);
-    if (::lattice_image_get_data_v1(handle_, &data_) !=
-        LATTICE_IMAGE_RESULT_OK) {
-      ::lattice_image_destroy(handle_);
+    if (::plainroot_image_get_data_v1(handle_, &data_) !=
+        PLAINROOT_IMAGE_RESULT_OK) {
+      ::plainroot_image_destroy(handle_);
       handle_ = nullptr;
       data_ = {};
     }
   }
 
-  lattice_image* handle_ = nullptr;
-  lattice_image_data_v1 data_{};
+  plainroot_image* handle_ = nullptr;
+  plainroot_image_data_v1 data_{};
 };
 
-}  // namespace lattice::image
+}  // namespace plainroot::image
 
 #endif

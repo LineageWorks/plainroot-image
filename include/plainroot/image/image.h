@@ -1,0 +1,63 @@
+#ifndef PLAINROOT_IMAGE_IMAGE_H
+#define PLAINROOT_IMAGE_IMAGE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined _WIN32 || defined __CYGWIN__
+#  ifdef PLAINROOT_IMAGE_BUILD
+#    define PLAINROOT_IMAGE_API __declspec(dllexport)
+#  else
+#    define PLAINROOT_IMAGE_API __declspec(dllimport)
+#  endif
+#elif defined __GNUC__
+#  define PLAINROOT_IMAGE_API __attribute__((visibility("default")))
+#else
+#  define PLAINROOT_IMAGE_API
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define PLAINROOT_IMAGE_ABI_VERSION 1u
+
+typedef struct plainroot_image plainroot_image;
+
+typedef enum plainroot_image_result_v1 {
+  PLAINROOT_IMAGE_RESULT_OK = 0,
+  PLAINROOT_IMAGE_RESULT_INVALID_ARGUMENT = 1,
+  PLAINROOT_IMAGE_RESULT_IO_ERROR = 2,
+  PLAINROOT_IMAGE_RESULT_UNSUPPORTED_FORMAT = 3,
+  PLAINROOT_IMAGE_RESULT_DECODE_ERROR = 4,
+  PLAINROOT_IMAGE_RESULT_TOO_LARGE = 5,
+  PLAINROOT_IMAGE_RESULT_OUT_OF_MEMORY = 6,
+  PLAINROOT_IMAGE_RESULT_INTERNAL_ERROR = 7,
+} plainroot_image_result_v1;
+
+/* The pixel pointer is borrowed from the immutable image and remains valid
+ * until plainroot_image_destroy. Pixels are straight-alpha RGBA8, top row first. */
+typedef struct plainroot_image_data_v1 {
+  uint32_t struct_size;
+  uint32_t width;
+  uint32_t height;
+  size_t row_stride;
+  const uint8_t *rgba;
+  size_t byte_count;
+} plainroot_image_data_v1;
+
+PLAINROOT_IMAGE_API uint32_t plainroot_image_abi_version(void);
+/* Supports PNG and JPEG. Dimensions are limited to 16384 on either side and
+ * 64 million pixels total. The output is set to NULL on failure. */
+PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_file_v1(
+    const char *path, plainroot_image **image, char *error_buffer,
+    size_t error_buffer_size);
+PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_get_data_v1(
+    const plainroot_image *image, plainroot_image_data_v1 *data);
+PLAINROOT_IMAGE_API void plainroot_image_destroy(plainroot_image *image);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

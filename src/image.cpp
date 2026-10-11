@@ -12,7 +12,7 @@
 #include <memory>
 #include <string_view>
 
-namespace lattice::image::internal {
+namespace plainroot::image::internal {
 
 namespace {
 
@@ -36,7 +36,7 @@ void jpeg_error_exit(j_common_ptr common) {
 
 }  // namespace
 
-bool load_png(const std::string& path, lattice_image* image,
+bool load_png(const std::string& path, plainroot_image* image,
               std::string* error) {
   if (image == nullptr) {
     if (error != nullptr) *error = "image output is null";
@@ -126,7 +126,7 @@ bool load_png(const std::string& path, lattice_image* image,
   return true;
 }
 
-bool load_jpeg(const std::string& path, lattice_image* image,
+bool load_jpeg(const std::string& path, plainroot_image* image,
                std::string* error) {
   if (image == nullptr) {
     if (error != nullptr) *error = "image output is null";
@@ -193,7 +193,7 @@ bool load_jpeg(const std::string& path, lattice_image* image,
   return true;
 }
 
-bool load_file(const std::string& path, lattice_image* image,
+bool load_file(const std::string& path, plainroot_image* image,
                std::string* error) {
   const std::string extension =
       std::filesystem::path(path).extension().string();
@@ -207,7 +207,7 @@ bool load_file(const std::string& path, lattice_image* image,
   return false;
 }
 
-}  // namespace lattice::image::internal
+}  // namespace plainroot::image::internal
 
 namespace {
 
@@ -218,61 +218,61 @@ void set_error(char* output, size_t size, const std::string& message) {
   output[length] = '\0';
 }
 
-lattice_image_result_v1 classify_error(const std::string& message) {
+plainroot_image_result_v1 classify_error(const std::string& message) {
   if (message.starts_with("unable to open image:"))
-    return LATTICE_IMAGE_RESULT_IO_ERROR;
+    return PLAINROOT_IMAGE_RESULT_IO_ERROR;
   if (message.starts_with("unsupported image format"))
-    return LATTICE_IMAGE_RESULT_UNSUPPORTED_FORMAT;
+    return PLAINROOT_IMAGE_RESULT_UNSUPPORTED_FORMAT;
   if (message.find("dimensions are too large") != std::string::npos)
-    return LATTICE_IMAGE_RESULT_TOO_LARGE;
-  return LATTICE_IMAGE_RESULT_DECODE_ERROR;
+    return PLAINROOT_IMAGE_RESULT_TOO_LARGE;
+  return PLAINROOT_IMAGE_RESULT_DECODE_ERROR;
 }
 
 }  // namespace
 
-extern "C" uint32_t lattice_image_abi_version(void) {
-  return LATTICE_IMAGE_ABI_VERSION;
+extern "C" uint32_t plainroot_image_abi_version(void) {
+  return PLAINROOT_IMAGE_ABI_VERSION;
 }
 
-extern "C" lattice_image_result_v1 lattice_image_load_file_v1(
-    const char* path, lattice_image** output, char* error_buffer,
+extern "C" plainroot_image_result_v1 plainroot_image_load_file_v1(
+    const char* path, plainroot_image** output, char* error_buffer,
     size_t error_buffer_size) {
   if (output != nullptr) *output = nullptr;
   if (path == nullptr || output == nullptr || path[0] == '\0') {
     set_error(error_buffer, error_buffer_size, "a non-empty image path is required");
-    return LATTICE_IMAGE_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_IMAGE_RESULT_INVALID_ARGUMENT;
   }
   try {
-    auto image = std::make_unique<lattice_image>();
+    auto image = std::make_unique<plainroot_image>();
     std::string error;
-    if (!lattice::image::internal::load_file(path, image.get(), &error)) {
+    if (!plainroot::image::internal::load_file(path, image.get(), &error)) {
       set_error(error_buffer, error_buffer_size, error);
       return classify_error(error);
     }
     *output = image.release();
     if (error_buffer != nullptr && error_buffer_size != 0)
       error_buffer[0] = '\0';
-    return LATTICE_IMAGE_RESULT_OK;
+    return PLAINROOT_IMAGE_RESULT_OK;
   } catch (const std::bad_alloc&) {
     set_error(error_buffer, error_buffer_size, "out of memory while decoding image");
-    return LATTICE_IMAGE_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_IMAGE_RESULT_OUT_OF_MEMORY;
   } catch (...) {
     set_error(error_buffer, error_buffer_size, "unexpected image decoder failure");
-    return LATTICE_IMAGE_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_IMAGE_RESULT_INTERNAL_ERROR;
   }
 }
 
-extern "C" lattice_image_result_v1 lattice_image_get_data_v1(
-    const lattice_image* image, lattice_image_data_v1* data) {
+extern "C" plainroot_image_result_v1 plainroot_image_get_data_v1(
+    const plainroot_image* image, plainroot_image_data_v1* data) {
   if (image == nullptr || data == nullptr ||
       data->struct_size < sizeof(*data))
-    return LATTICE_IMAGE_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_IMAGE_RESULT_INVALID_ARGUMENT;
   data->width = image->width;
   data->height = image->height;
   data->row_stride = static_cast<size_t>(image->width) * 4;
   data->rgba = image->rgba.data();
   data->byte_count = image->rgba.size();
-  return LATTICE_IMAGE_RESULT_OK;
+  return PLAINROOT_IMAGE_RESULT_OK;
 }
 
-extern "C" void lattice_image_destroy(lattice_image* image) { delete image; }
+extern "C" void plainroot_image_destroy(plainroot_image* image) { delete image; }
