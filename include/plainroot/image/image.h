@@ -1,6 +1,8 @@
 #ifndef PLAINROOT_IMAGE_IMAGE_H
 #define PLAINROOT_IMAGE_IMAGE_H
 
+#include <plainroot/core/stream.h>
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -35,6 +37,11 @@ typedef enum plainroot_image_result_v1 {
   PLAINROOT_IMAGE_RESULT_INTERNAL_ERROR = 7,
 } plainroot_image_result_v1;
 
+typedef enum plainroot_image_format_v1 {
+  PLAINROOT_IMAGE_FORMAT_PNG = 1,
+  PLAINROOT_IMAGE_FORMAT_JPEG = 2,
+} plainroot_image_format_v1;
+
 /* The pixel pointer is borrowed from the immutable image and remains valid
  * until plainroot_image_destroy. Pixels are straight-alpha RGBA8, top row first. */
 typedef struct plainroot_image_data_v1 {
@@ -52,6 +59,11 @@ PLAINROOT_IMAGE_API uint32_t plainroot_image_abi_version(void);
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_file_v1(
     const char *path, plainroot_image **image, char *error_buffer,
     size_t error_buffer_size);
+/* Decodes from the reader's current position without seeking. The reader is
+ * borrowed, consumed synchronously, and must not be used concurrently. */
+PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_reader_v1(
+    plainroot_core_stream_reader *reader, plainroot_image_format_v1 format,
+    plainroot_image **image, char *error_buffer, size_t error_buffer_size);
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_get_data_v1(
     const plainroot_image *image, plainroot_image_data_v1 *data);
 PLAINROOT_IMAGE_API void plainroot_image_destroy(plainroot_image *image);

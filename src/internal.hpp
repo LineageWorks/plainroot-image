@@ -14,6 +14,13 @@ struct plainroot_image {
 
 namespace plainroot::image::internal {
 
+bool load_png(plainroot_core_stream_reader* reader, plainroot_image* image,
+              std::string* error);
+bool load_jpeg(plainroot_core_stream_reader* reader, plainroot_image* image,
+               std::string* error);
+bool load_reader(plainroot_core_stream_reader* reader,
+                 plainroot_image_format_v1 format, plainroot_image* image,
+                 std::string* error);
 bool load_file(const std::string& path, plainroot_image* image,
                std::string* error);
 

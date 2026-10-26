@@ -1,7 +1,7 @@
 project(
   'plainroot-image',
   'cpp',
-  version: '0.1.0',
+  version: '0.2.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -14,12 +14,15 @@ project(
 
 png_dep = dependency('libpng', version: '>= 1.6')
 jpeg_dep = dependency('libjpeg', version: '>= 3.0')
+core_dep = dependency('plainroot-core', version: '>= 0.6.0')
 
 image_library = library(
   'plainroot-image',
   'src/image.cpp',
   'src/image_cpp.cpp',
-  dependencies: [png_dep, jpeg_dep],
+  'src/png_decoder.cpp',
+  'src/jpeg_decoder.cpp',
+  dependencies: [core_dep, png_dep, jpeg_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_IMAGE_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -41,4 +44,15 @@ pkg.generate(
   description: 'PNG and JPEG decoding to owned RGBA8 images for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
+  requires: ['plainroot-core >= 0.6.0'],
 )
+
+image_stream_test = executable(
+  'plainroot-image-stream-test',
+  'tests/stream_reader_test.cpp',
+  link_with: image_library,
+  dependencies: [core_dep, png_dep, jpeg_dep],
+  include_directories: include_directories('include'),
+  install: false,
+)
+test('image decoding from core stream readers', image_stream_test)

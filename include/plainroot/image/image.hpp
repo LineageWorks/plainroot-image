@@ -2,12 +2,18 @@
 #define PLAINROOT_IMAGE_IMAGE_HPP
 
 #include <plainroot/image/image.h>
+#include <plainroot/core/stream.hpp>
 
 #include <string>
 #include <string_view>
 #include <utility>
 
 namespace plainroot::image {
+
+enum class Format : uint32_t {
+  png = PLAINROOT_IMAGE_FORMAT_PNG,
+  jpeg = PLAINROOT_IMAGE_FORMAT_JPEG,
+};
 
 class PLAINROOT_IMAGE_API Image final {
  public:
@@ -30,6 +36,9 @@ class PLAINROOT_IMAGE_API Image final {
 
   static bool load_file(std::string_view path, Image* output,
                         std::string* error = nullptr);
+  static bool load_reader(plainroot::core::stream::Reader& reader,
+                          Format format, Image* output,
+                          std::string* error = nullptr);
 
   bool valid() const noexcept { return handle_ != nullptr; }
   uint32_t width() const noexcept { return data_.width; }
