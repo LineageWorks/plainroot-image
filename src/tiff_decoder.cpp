@@ -72,6 +72,8 @@ tmsize_t tiff_read(thandle_t handle, void* destination, tmsize_t capacity) {
   return -1;
 }
 
+tmsize_t tiff_write(thandle_t, void*, tmsize_t) { return -1; }
+
 toff_t tiff_seek(thandle_t handle, toff_t offset, int whence) {
   auto* stream = static_cast<TiffStream*>(handle);
   if (stream == nullptr) return static_cast<toff_t>(-1);
@@ -195,7 +197,7 @@ bool load_tiff(plainroot_core_stream_reader* reader, plainroot_image* image,
   TIFFOpenOptionsSetWarningHandlerExtR(options, tiff_warning, &stream);
   TiffHandle tiff;
   tiff.value = TIFFClientOpenExt("image-stream", "r", &stream, tiff_read,
-                                 nullptr, tiff_seek, tiff_close, tiff_size,
+                                 tiff_write, tiff_seek, tiff_close, tiff_size,
                                  tiff_map, tiff_unmap, options);
   TIFFOpenOptionsFree(options);
   if (tiff.value == nullptr) {

@@ -26,6 +26,7 @@ struct JpegSource {
   plainroot_core_stream_result_v1 result = PLAINROOT_CORE_STREAM_OK;
   int32_t native_error = 0;
   bool started = false;
+  bool truncated = false;
 };
 
 struct JpegContext {
@@ -54,6 +55,7 @@ void init_source(j_decompress_ptr decoder) {
   source->result = PLAINROOT_CORE_STREAM_OK;
   source->native_error = 0;
   source->started = false;
+  source->truncated = false;
   source->manager.bytes_in_buffer = 0;
   source->manager.next_input_byte = nullptr;
 }
@@ -72,6 +74,7 @@ boolean fill_input_buffer(j_decompress_ptr decoder) {
   }
   if (source->result == PLAINROOT_CORE_STREAM_END_OF_STREAM) {
     if (!source->started) ERREXIT(decoder, JERR_INPUT_EMPTY);
+    source->truncated = true;
     WARNMS(decoder, JWRN_JPEG_EOF);
     source->buffer[0] = 0xff;
     source->buffer[1] = 0xd9;
@@ -170,6 +173,11 @@ bool load_jpeg(plainroot_core_stream_reader* source, plainroot_image* image,
     }
   }
   jpeg_finish_decompress(&context->decoder);
+  if (context->source.truncated) {
+    if (error != nullptr)
+      *error = "JPEG decoding failed: unexpected end of stream";
+    return false;
+  }
   return true;
 }
 

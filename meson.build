@@ -86,9 +86,18 @@ pkg.generate(
 image_stream_test = executable(
   'plainroot-image-stream-test',
   'tests/stream_reader_test.cpp',
+  'tests/png_jpeg_test.cpp',
+  'tests/bmp_gif_test.cpp',
+  'tests/webp_jpeg_xl_test.cpp',
+  'tests/tiff_test.cpp',
   link_with: image_library,
-  dependencies: [core_dep, png_dep, jpeg_dep],
+  dependencies: [core_dep, png_dep, jpeg_dep, gif_dep, webp_dep, jxl_dep,
+                 tiff_dep],
   include_directories: include_directories('include'),
   install: false,
 )
-test('image decoding from core stream readers', image_stream_test)
+test('plainroot-image PNG and JPEG', image_stream_test, args: ['png-jpeg'])
+test('plainroot-image BMP and GIF', image_stream_test, args: ['bmp-gif'])
+test('plainroot-image WebP and JPEG XL', image_stream_test,
+     args: ['webp-jxl'])
+test('plainroot-image TIFF', image_stream_test, args: ['tiff'])
