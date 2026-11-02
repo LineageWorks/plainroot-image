@@ -144,23 +144,16 @@ bool load_jpeg(plainroot_core_stream_reader* source, plainroot_image* image,
   context->decoder.src = &context->source.manager;
   jpeg_read_header(&context->decoder, TRUE);
   context->decoder.out_color_space = JCS_RGB;
-  constexpr std::uint32_t max_dimension = 16384;
-  constexpr std::uint64_t max_pixels = 64ULL * 1024ULL * 1024ULL;
-  if (context->decoder.image_width == 0 ||
-      context->decoder.image_height == 0 ||
-      context->decoder.image_width > max_dimension ||
-      context->decoder.image_height > max_dimension ||
-      static_cast<std::uint64_t>(context->decoder.image_width) *
-              context->decoder.image_height >
-          max_pixels) {
-    if (error != nullptr) *error = "JPEG dimensions are too large";
+  size_t image_bytes = 0;
+  if (!checked_image_byte_count(context->decoder.image_width,
+                                context->decoder.image_height, "JPEG",
+                                &image_bytes, error))
     return false;
-  }
   jpeg_start_decompress(&context->decoder);
 
   image->width = context->decoder.output_width;
   image->height = context->decoder.output_height;
-  image->rgba.resize(static_cast<std::size_t>(image->width) * image->height * 4);
+  image->rgba.resize(image_bytes);
   JSAMPARRAY row = (*context->decoder.mem->alloc_sarray)(
       reinterpret_cast<j_common_ptr>(&context->decoder), JPOOL_IMAGE,
       image->width * context->decoder.output_components, 1);

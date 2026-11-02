@@ -14,6 +14,10 @@ enum class Format : uint32_t {
   png = PLAINROOT_IMAGE_FORMAT_PNG,
   jpeg = PLAINROOT_IMAGE_FORMAT_JPEG,
   gif = PLAINROOT_IMAGE_FORMAT_GIF,
+  bmp = PLAINROOT_IMAGE_FORMAT_BMP,
+  webp = PLAINROOT_IMAGE_FORMAT_WEBP,
+  jpeg_xl = PLAINROOT_IMAGE_FORMAT_JPEG_XL,
+  tiff = PLAINROOT_IMAGE_FORMAT_TIFF,
 };
 
 class PLAINROOT_IMAGE_API Image final {
@@ -40,6 +44,11 @@ class PLAINROOT_IMAGE_API Image final {
   static bool load_reader(plainroot::core::stream::Reader& reader,
                           Format format, Image* output,
                           std::string* error = nullptr);
+  /* TIFF needs a seekable, sized reader. This overload also accepts the
+   * sequential formats above. */
+  static bool load_seekable_reader(plainroot::core::stream::Reader& reader,
+                                   Format format, Image* output,
+                                   std::string* error = nullptr);
 
   bool valid() const noexcept { return handle_ != nullptr; }
   uint32_t width() const noexcept { return data_.width; }

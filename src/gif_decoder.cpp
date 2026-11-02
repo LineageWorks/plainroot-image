@@ -66,18 +66,6 @@ void set_decode_error(const GifSource& source, int gif_error,
            (detail != nullptr ? detail : "invalid input");
 }
 
-bool validate_dimensions(uint32_t width, uint32_t height,
-                         std::string* error) {
-  constexpr uint32_t max_dimension = 16384;
-  constexpr uint64_t max_pixels = 64ULL * 1024ULL * 1024ULL;
-  if (width != 0 && height != 0 && width <= max_dimension &&
-      height <= max_dimension &&
-      static_cast<uint64_t>(width) * height <= max_pixels)
-    return true;
-  if (error != nullptr) *error = "GIF dimensions are too large";
-  return false;
-}
-
 bool decode_row(GifFileType* gif, const ColorMapObject* color_map,
                 uint32_t frame_left, uint32_t frame_top, uint32_t frame_width,
                 uint32_t row_index, bool has_transparency,
@@ -129,8 +117,10 @@ bool load_gif(plainroot_core_stream_reader* reader, plainroot_image* image,
     return false;
   }
 
-  if (!validate_dimensions(static_cast<uint32_t>(gif->file->SWidth),
-                           static_cast<uint32_t>(gif->file->SHeight), error))
+  size_t image_bytes = 0;
+  if (!checked_image_byte_count(static_cast<uint32_t>(gif->file->SWidth),
+                                static_cast<uint32_t>(gif->file->SHeight),
+                                "GIF", &image_bytes, error))
     return false;
 
   bool has_transparency = false;
@@ -215,8 +205,7 @@ bool load_gif(plainroot_core_stream_reader* reader, plainroot_image* image,
 
   image->width = static_cast<uint32_t>(gif->file->SWidth);
   image->height = static_cast<uint32_t>(gif->file->SHeight);
-  image->rgba.assign(static_cast<size_t>(image->width) * image->height * 4,
-                     0);
+  image->rgba.assign(image_bytes, 0);
   std::vector<GifPixelType> row(frame_width);
   if (!frame.Interlace) {
     for (uint32_t y = 0; y < frame_height; ++y) {

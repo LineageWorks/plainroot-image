@@ -3,7 +3,9 @@
 #include <plainroot/image/image.h>
 
 #include <cstdint>
+#include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct plainroot_image {
@@ -14,15 +16,50 @@ struct plainroot_image {
 
 namespace plainroot::image::internal {
 
+inline constexpr uint32_t kMaxImageDimension = 16384;
+inline constexpr uint64_t kMaxImagePixels = 64ULL * 1024ULL * 1024ULL;
+
+inline bool checked_image_byte_count(uint32_t width, uint32_t height,
+                                     std::string_view format,
+                                     size_t* byte_count,
+                                     std::string* error) {
+  if (width == 0 || height == 0 || width > kMaxImageDimension ||
+      height > kMaxImageDimension ||
+      static_cast<uint64_t>(width) * height > kMaxImagePixels) {
+    if (error != nullptr)
+      *error = std::string(format) + " dimensions are too large";
+    return false;
+  }
+  const uint64_t bytes = static_cast<uint64_t>(width) * height * 4;
+  if (bytes > std::numeric_limits<size_t>::max()) {
+    if (error != nullptr)
+      *error = std::string(format) + " decoded image is too large";
+    return false;
+  }
+  if (byte_count != nullptr) *byte_count = static_cast<size_t>(bytes);
+  return true;
+}
+
 bool load_png(plainroot_core_stream_reader* reader, plainroot_image* image,
               std::string* error);
 bool load_jpeg(plainroot_core_stream_reader* reader, plainroot_image* image,
                std::string* error);
 bool load_gif(plainroot_core_stream_reader* reader, plainroot_image* image,
               std::string* error);
+bool load_bmp(plainroot_core_stream_reader* reader, plainroot_image* image,
+              std::string* error);
+bool load_webp(plainroot_core_stream_reader* reader, plainroot_image* image,
+               std::string* error);
+bool load_jxl(plainroot_core_stream_reader* reader, plainroot_image* image,
+              std::string* error);
+bool load_tiff(plainroot_core_stream_reader* reader, plainroot_image* image,
+               std::string* error);
 bool load_reader(plainroot_core_stream_reader* reader,
                  plainroot_image_format_v1 format, plainroot_image* image,
                  std::string* error);
+bool load_seekable_reader(plainroot_core_stream_reader* reader,
+                          plainroot_image_format_v1 format,
+                          plainroot_image* image, std::string* error);
 bool load_file(const std::string& path, plainroot_image* image,
                std::string* error);
 

@@ -103,14 +103,9 @@ bool load_png(plainroot_core_stream_reader* source, plainroot_image* image,
   const png_uint_32 height = png_get_image_height(context->reader, context->info);
   const int bit_depth = png_get_bit_depth(context->reader, context->info);
   const int color_type = png_get_color_type(context->reader, context->info);
-  constexpr png_uint_32 max_dimension = 16384;
-  constexpr std::uint64_t max_pixels = 64ULL * 1024ULL * 1024ULL;
-  if (width == 0 || height == 0 || width > max_dimension ||
-      height > max_dimension ||
-      static_cast<std::uint64_t>(width) * height > max_pixels) {
-    if (error != nullptr) *error = "PNG dimensions are too large";
+  size_t image_bytes = 0;
+  if (!checked_image_byte_count(width, height, "PNG", &image_bytes, error))
     return false;
-  }
 
   if (bit_depth == 16) png_set_strip_16(context->reader);
   if (color_type == PNG_COLOR_TYPE_PALETTE)
@@ -135,7 +130,7 @@ bool load_png(plainroot_core_stream_reader* source, plainroot_image* image,
   }
   image->width = width;
   image->height = height;
-  image->rgba.resize(static_cast<std::size_t>(width) * height * 4);
+  image->rgba.resize(image_bytes);
   for (int pass = 0; pass < passes; ++pass) {
     for (png_uint_32 y = 0; y < height; ++y) {
       png_bytep row = image->rgba.data() +

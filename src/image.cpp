@@ -3,6 +3,7 @@
 #include <plainroot/core/stream.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstring>
 #include <filesystem>
@@ -21,11 +22,39 @@ bool load_reader(plainroot_core_stream_reader* reader,
       return load_jpeg(reader, image, error);
     case PLAINROOT_IMAGE_FORMAT_GIF:
       return load_gif(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_BMP:
+      return load_bmp(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_WEBP:
+      return load_webp(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_JPEG_XL:
+      return load_jxl(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_TIFF:
+      if (error != nullptr)
+        *error = "TIFF decoding requires a seekable reader";
+      return false;
     default:
       if (error != nullptr)
-        *error = "unsupported image format (use PNG, JPEG, or GIF)";
+        *error = "unsupported image format (use PNG, JPEG, GIF, BMP, WebP, "
+                 "JPEG XL, or TIFF)";
       return false;
   }
+}
+
+bool load_seekable_reader(plainroot_core_stream_reader* reader,
+                          plainroot_image_format_v1 format,
+                          plainroot_image* image, std::string* error) {
+  plainroot_core_stream_info_v1 info{};
+  info.struct_size = sizeof(info);
+  if (reader == nullptr ||
+      plainroot_core_stream_reader_get_info_v1(reader, &info, nullptr) !=
+          PLAINROOT_CORE_STREAM_OK ||
+      (info.capabilities & PLAINROOT_CORE_STREAM_CAPABILITY_SEEKABLE) == 0) {
+    if (error != nullptr) *error = "image format requires a seekable reader";
+    return false;
+  }
+  if (format == PLAINROOT_IMAGE_FORMAT_TIFF)
+    return load_tiff(reader, image, error);
+  return load_reader(reader, format, image, error);
 }
 
 bool load_file(const std::string& path, plainroot_image* image,
@@ -35,18 +64,21 @@ bool load_file(const std::string& path, plainroot_image* image,
                  [](unsigned char ch) {
                    return static_cast<char>(std::tolower(ch));
                  });
-  plainroot_image_format_v1 format;
-  if (extension == ".png") {
-    format = PLAINROOT_IMAGE_FORMAT_PNG;
-  } else if (extension == ".jpg" || extension == ".jpeg") {
-    format = PLAINROOT_IMAGE_FORMAT_JPEG;
-  } else if (extension == ".gif") {
-    format = PLAINROOT_IMAGE_FORMAT_GIF;
-  } else {
-    if (error != nullptr)
-      *error = "unsupported image format (use PNG, JPEG, or GIF): " + path;
-    return false;
-  }
+  plainroot_image_format_v1 extension_format{};
+  if (extension == ".png")
+    extension_format = PLAINROOT_IMAGE_FORMAT_PNG;
+  else if (extension == ".jpg" || extension == ".jpeg")
+    extension_format = PLAINROOT_IMAGE_FORMAT_JPEG;
+  else if (extension == ".gif")
+    extension_format = PLAINROOT_IMAGE_FORMAT_GIF;
+  else if (extension == ".bmp")
+    extension_format = PLAINROOT_IMAGE_FORMAT_BMP;
+  else if (extension == ".webp")
+    extension_format = PLAINROOT_IMAGE_FORMAT_WEBP;
+  else if (extension == ".jxl")
+    extension_format = PLAINROOT_IMAGE_FORMAT_JPEG_XL;
+  else if (extension == ".tif" || extension == ".tiff")
+    extension_format = PLAINROOT_IMAGE_FORMAT_TIFF;
 
   plainroot::core::stream::Reader reader;
   const auto result =
@@ -55,7 +87,82 @@ bool load_file(const std::string& path, plainroot_image* image,
     if (error != nullptr) *error = "unable to open image: " + path;
     return false;
   }
-  return load_reader(reader.c_handle(), format, image, error);
+
+  uint64_t start = 0;
+  if (plainroot_core_stream_reader_tell_v1(reader.c_handle(), &start,
+                                            nullptr) !=
+      PLAINROOT_CORE_STREAM_OK) {
+    if (error != nullptr) *error = "unable to inspect image stream";
+    return false;
+  }
+  std::array<uint8_t, 12> signature{};
+  size_t bytes_read = 0;
+  while (bytes_read < signature.size()) {
+    size_t count = 0;
+    const auto result = plainroot_core_stream_reader_read_v1(
+        reader.c_handle(), signature.data() + bytes_read,
+        signature.size() - bytes_read, &count, nullptr);
+    if (result == PLAINROOT_CORE_STREAM_END_OF_STREAM) break;
+    if (result != PLAINROOT_CORE_STREAM_OK || count == 0) {
+      if (error != nullptr) *error = "unable to inspect image stream";
+      return false;
+    }
+    bytes_read += count;
+  }
+  uint64_t ignored_position = 0;
+  if (plainroot_core_stream_reader_seek_v1(
+          reader.c_handle(), static_cast<int64_t>(start),
+          PLAINROOT_CORE_STREAM_SEEK_BEGIN, &ignored_position, nullptr) !=
+      PLAINROOT_CORE_STREAM_OK) {
+    if (error != nullptr) *error = "unable to inspect image stream";
+    return false;
+  }
+
+  plainroot_image_format_v1 format{};
+  if (bytes_read >= 8 &&
+      std::memcmp(signature.data(), "\x89PNG\r\n\x1a\n", 8) == 0) {
+    format = PLAINROOT_IMAGE_FORMAT_PNG;
+  } else if (bytes_read >= 3 && signature[0] == 0xff &&
+             signature[1] == 0xd8 && signature[2] == 0xff) {
+    format = PLAINROOT_IMAGE_FORMAT_JPEG;
+  } else if (bytes_read >= 6 &&
+             (std::memcmp(signature.data(), "GIF87a", 6) == 0 ||
+              std::memcmp(signature.data(), "GIF89a", 6) == 0)) {
+    format = PLAINROOT_IMAGE_FORMAT_GIF;
+  } else if (bytes_read >= 2 && std::memcmp(signature.data(), "BM", 2) == 0) {
+    format = PLAINROOT_IMAGE_FORMAT_BMP;
+  } else if (bytes_read >= 12 &&
+             std::memcmp(signature.data(), "RIFF", 4) == 0 &&
+             std::memcmp(signature.data() + 8, "WEBP", 4) == 0) {
+    format = PLAINROOT_IMAGE_FORMAT_WEBP;
+  } else if (bytes_read >= 2 && signature[0] == 0xff &&
+             signature[1] == 0x0a) {
+    format = PLAINROOT_IMAGE_FORMAT_JPEG_XL;
+  } else if (bytes_read >= 12 && signature[0] == 0 &&
+             signature[1] == 0 && signature[2] == 0 && signature[3] == 12 &&
+             std::memcmp(signature.data() + 4, "JXL \r\n\x87\n", 8) == 0) {
+    format = PLAINROOT_IMAGE_FORMAT_JPEG_XL;
+  } else if (bytes_read >= 4 &&
+             (std::memcmp(signature.data(), "II*\0", 4) == 0 ||
+              std::memcmp(signature.data(), "MM\0*", 4) == 0 ||
+              std::memcmp(signature.data(), "II+\0", 4) == 0 ||
+              std::memcmp(signature.data(), "MM\0+", 4) == 0)) {
+    format = PLAINROOT_IMAGE_FORMAT_TIFF;
+  } else {
+    if (error != nullptr) {
+      *error = extension_format == 0
+                   ? "unsupported image format: " + path
+                   : "image extension does not match file content: " + path;
+    }
+    return false;
+  }
+
+  if (extension_format != 0 && extension_format != format) {
+    if (error != nullptr)
+      *error = "image extension does not match file content: " + path;
+    return false;
+  }
+  return load_seekable_reader(reader.c_handle(), format, image, error);
 }
 
 }  // namespace plainroot::image::internal
@@ -153,6 +260,40 @@ extern "C" plainroot_image_result_v1 plainroot_image_load_reader_v1(
     plainroot_core_stream_reader* reader, plainroot_image_format_v1 format,
     plainroot_image** output, char* error_buffer, size_t error_buffer_size) {
   return load_reader(reader, format, output, error_buffer, error_buffer_size);
+}
+
+extern "C" plainroot_image_result_v1
+plainroot_image_load_seekable_reader_v1(
+    plainroot_core_stream_reader* reader, plainroot_image_format_v1 format,
+    plainroot_image** output, char* error_buffer,
+    size_t error_buffer_size) {
+  if (output != nullptr) *output = nullptr;
+  if (reader == nullptr || output == nullptr) {
+    set_error(error_buffer, error_buffer_size,
+              "a stream reader and image output are required");
+    return PLAINROOT_IMAGE_RESULT_INVALID_ARGUMENT;
+  }
+  try {
+    auto image = std::make_unique<plainroot_image>();
+    std::string error;
+    if (!plainroot::image::internal::load_seekable_reader(
+            reader, format, image.get(), &error)) {
+      set_error(error_buffer, error_buffer_size, error);
+      return classify_error(error);
+    }
+    *output = image.release();
+    if (error_buffer != nullptr && error_buffer_size != 0)
+      error_buffer[0] = '\0';
+    return PLAINROOT_IMAGE_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    set_error(error_buffer, error_buffer_size,
+              "out of memory while decoding image");
+    return PLAINROOT_IMAGE_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    set_error(error_buffer, error_buffer_size,
+              "unexpected image decoder failure");
+    return PLAINROOT_IMAGE_RESULT_INTERNAL_ERROR;
+  }
 }
 
 extern "C" plainroot_image_result_v1 plainroot_image_get_data_v1(

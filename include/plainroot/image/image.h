@@ -41,6 +41,10 @@ typedef enum plainroot_image_format_v1 {
   PLAINROOT_IMAGE_FORMAT_PNG = 1,
   PLAINROOT_IMAGE_FORMAT_JPEG = 2,
   PLAINROOT_IMAGE_FORMAT_GIF = 3,
+  PLAINROOT_IMAGE_FORMAT_BMP = 4,
+  PLAINROOT_IMAGE_FORMAT_WEBP = 5,
+  PLAINROOT_IMAGE_FORMAT_JPEG_XL = 6,
+  PLAINROOT_IMAGE_FORMAT_TIFF = 7,
 } plainroot_image_format_v1;
 
 /* The pixel pointer is borrowed from the immutable image and remains valid
@@ -55,15 +59,23 @@ typedef struct plainroot_image_data_v1 {
 } plainroot_image_data_v1;
 
 PLAINROOT_IMAGE_API uint32_t plainroot_image_abi_version(void);
-/* Supports PNG, JPEG, and GIF. GIF decoding returns the first image frame.
- * Dimensions are limited to 16384 on either side and 64 million pixels total.
- * The output is set to NULL on failure. */
+/* Supports PNG, JPEG, GIF, BMP, WebP, JPEG XL, and TIFF. GIF and TIFF
+ * decoding return the first frame/directory. Dimensions are limited to 16384
+ * on either side and 64 million pixels total. The output is set to NULL on
+ * failure. File formats are identified by content signatures. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_file_v1(
     const char *path, plainroot_image **image, char *error_buffer,
     size_t error_buffer_size);
-/* Decodes from the reader's current position without seeking. The reader is
- * borrowed, consumed synchronously, and must not be used concurrently. */
+/* Decodes PNG, JPEG, GIF, BMP, WebP, or JPEG XL from the reader's current
+ * position without seeking. The reader is borrowed, consumed synchronously,
+ * and must not be used concurrently. TIFF requires load_seekable_reader_v1. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_reader_v1(
+    plainroot_core_stream_reader *reader, plainroot_image_format_v1 format,
+    plainroot_image **image, char *error_buffer, size_t error_buffer_size);
+/* Like load_reader_v1, but permits decoders that need seeking. The reader must
+ * advertise the SEEKABLE capability. The TIFF decoder uses this entry point. */
+PLAINROOT_IMAGE_API plainroot_image_result_v1
+plainroot_image_load_seekable_reader_v1(
     plainroot_core_stream_reader *reader, plainroot_image_format_v1 format,
     plainroot_image **image, char *error_buffer, size_t error_buffer_size);
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_get_data_v1(

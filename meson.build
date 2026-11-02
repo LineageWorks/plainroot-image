@@ -1,7 +1,7 @@
 project(
   'plainroot-image',
   'cpp',
-  version: '0.3.0',
+  version: '0.4.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -14,6 +14,9 @@ project(
 
 png_dep = dependency('libpng', version: '>= 1.6')
 jpeg_dep = dependency('libjpeg', version: '>= 3.0')
+webp_dep = dependency('libwebp', version: '>= 1.2.0')
+jxl_dep = dependency('libjxl', version: '>= 0.7.0')
+tiff_dep = dependency('libtiff-4', version: '>= 4.5.0')
 core_dep = dependency('plainroot-core', version: '>= 0.6.0')
 cpp = meson.get_compiler('cpp')
 
@@ -48,7 +51,12 @@ image_library = library(
   'src/png_decoder.cpp',
   'src/jpeg_decoder.cpp',
   'src/gif_decoder.cpp',
-  dependencies: [core_dep, png_dep, jpeg_dep, gif_dep],
+  'src/bmp_decoder.cpp',
+  'src/webp_decoder.cpp',
+  'src/jxl_decoder.cpp',
+  'src/tiff_decoder.cpp',
+  dependencies: [core_dep, png_dep, jpeg_dep, gif_dep, webp_dep, jxl_dep,
+                 tiff_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_IMAGE_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -67,7 +75,8 @@ pkg = import('pkgconfig')
 pkg.generate(
   image_library,
   name: 'plainroot-image',
-  description: 'PNG, JPEG, and GIF decoding to owned RGBA8 images ' +
+  description: 'PNG, JPEG, GIF, BMP, WebP, JPEG XL, and TIFF decoding to ' +
+              'owned RGBA8 images ' +
               'for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',

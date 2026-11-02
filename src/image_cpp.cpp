@@ -73,4 +73,40 @@ bool Image::load_reader(plainroot::core::stream::Reader& reader,
   }
 }
 
+bool Image::load_seekable_reader(plainroot::core::stream::Reader& reader,
+                                 Format format, Image* output,
+                                 std::string* error) {
+  if (output == nullptr || !reader) {
+    if (error != nullptr) *error = "image reader and output are required";
+    return false;
+  }
+  try {
+    std::array<char, 512> message{};
+    plainroot_image* handle = nullptr;
+    const auto result = ::plainroot_image_load_seekable_reader_v1(
+        reader.c_handle(), static_cast<plainroot_image_format_v1>(format),
+        &handle, message.data(), message.size());
+    if (result != PLAINROOT_IMAGE_RESULT_OK) {
+      if (error != nullptr)
+        *error = message[0] == '\0' ? "unable to decode image reader"
+                                     : message.data();
+      return false;
+    }
+    Image loaded(handle);
+    if (!loaded.valid()) {
+      if (error != nullptr) *error = "image decoder returned invalid pixel data";
+      return false;
+    }
+    *output = std::move(loaded);
+    if (error != nullptr) error->clear();
+    return true;
+  } catch (const std::bad_alloc&) {
+    if (error != nullptr) *error = "out of memory while decoding image";
+    return false;
+  } catch (...) {
+    if (error != nullptr) *error = "unexpected error while decoding image";
+    return false;
+  }
+}
+
 }  // namespace plainroot::image
