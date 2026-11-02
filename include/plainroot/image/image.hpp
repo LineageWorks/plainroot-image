@@ -13,6 +13,7 @@ namespace plainroot::image {
 enum class Format : uint32_t {
   png = PLAINROOT_IMAGE_FORMAT_PNG,
   jpeg = PLAINROOT_IMAGE_FORMAT_JPEG,
+  gif = PLAINROOT_IMAGE_FORMAT_GIF,
 };
 
 class PLAINROOT_IMAGE_API Image final {

@@ -40,6 +40,7 @@ typedef enum plainroot_image_result_v1 {
 typedef enum plainroot_image_format_v1 {
   PLAINROOT_IMAGE_FORMAT_PNG = 1,
   PLAINROOT_IMAGE_FORMAT_JPEG = 2,
+  PLAINROOT_IMAGE_FORMAT_GIF = 3,
 } plainroot_image_format_v1;
 
 /* The pixel pointer is borrowed from the immutable image and remains valid
@@ -54,8 +55,9 @@ typedef struct plainroot_image_data_v1 {
 } plainroot_image_data_v1;
 
 PLAINROOT_IMAGE_API uint32_t plainroot_image_abi_version(void);
-/* Supports PNG and JPEG. Dimensions are limited to 16384 on either side and
- * 64 million pixels total. The output is set to NULL on failure. */
+/* Supports PNG, JPEG, and GIF. GIF decoding returns the first image frame.
+ * Dimensions are limited to 16384 on either side and 64 million pixels total.
+ * The output is set to NULL on failure. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_file_v1(
     const char *path, plainroot_image **image, char *error_buffer,
     size_t error_buffer_size);

@@ -3,6 +3,7 @@
 #include <plainroot/core/stream.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -18,26 +19,32 @@ bool load_reader(plainroot_core_stream_reader* reader,
       return load_png(reader, image, error);
     case PLAINROOT_IMAGE_FORMAT_JPEG:
       return load_jpeg(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_GIF:
+      return load_gif(reader, image, error);
     default:
       if (error != nullptr)
-        *error = "unsupported image format (use PNG or JPEG)";
+        *error = "unsupported image format (use PNG, JPEG, or GIF)";
       return false;
   }
 }
 
 bool load_file(const std::string& path, plainroot_image* image,
                std::string* error) {
-  const std::string extension =
-      std::filesystem::path(path).extension().string();
+  std::string extension = std::filesystem::path(path).extension().string();
+  std::transform(extension.begin(), extension.end(), extension.begin(),
+                 [](unsigned char ch) {
+                   return static_cast<char>(std::tolower(ch));
+                 });
   plainroot_image_format_v1 format;
-  if (extension == ".png" || extension == ".PNG") {
+  if (extension == ".png") {
     format = PLAINROOT_IMAGE_FORMAT_PNG;
-  } else if (extension == ".jpg" || extension == ".JPG" ||
-             extension == ".jpeg" || extension == ".JPEG") {
+  } else if (extension == ".jpg" || extension == ".jpeg") {
     format = PLAINROOT_IMAGE_FORMAT_JPEG;
+  } else if (extension == ".gif") {
+    format = PLAINROOT_IMAGE_FORMAT_GIF;
   } else {
     if (error != nullptr)
-      *error = "unsupported image format (use PNG or JPEG): " + path;
+      *error = "unsupported image format (use PNG, JPEG, or GIF): " + path;
     return false;
   }
 

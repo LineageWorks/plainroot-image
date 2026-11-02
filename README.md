@@ -1,11 +1,12 @@
 # plainroot-image
 
-`plainroot-image` 0.2.0 decodes PNG and JPEG files or core stream readers into
-immutable, owned straight-alpha RGBA8 pixel buffers. It has no Wayland, Vulkan,
-or UI dependency; callers can upload its pixels through any rendering backend.
-The initial decoder accepts images up to 16384 pixels per side and 64 million
-pixels total. It depends on `plainroot-core >= 0.6.0` for its sequential byte
-reader.
+`plainroot-image` 0.3.0 decodes PNG, JPEG, and GIF files or core stream readers
+into immutable, owned straight-alpha RGBA8 pixel buffers. GIF decoding returns
+the first image frame and preserves transparent pixels; animation playback is
+not part of this API. It has no Wayland, Vulkan, or UI dependency; callers can
+upload its pixels through any rendering backend. Images are limited to 16384
+pixels per side and 64 million pixels total. It depends on
+`plainroot-core >= 0.6.0` for its sequential byte reader.
 
 The canonical public API is a versioned C ABI with opaque image handles. C++
 consumers can use the move-only `plainroot::image::Image` wrapper from
@@ -22,7 +23,11 @@ meson install -C builddir
 Consumers can depend on the `plainroot-image` Meson/pkg-config module and include
 `<plainroot/image/image.h>` or `<plainroot/image/image.hpp>`.
 
-The reader API takes an explicit PNG or JPEG format and consumes from the
+The build requires libpng, libjpeg, and giflib development files. Meson uses
+CMake's `GIF` dependency when CMake is available; otherwise it checks for
+`gif_lib.h` and `libgif` through the C++ compiler.
+
+The reader API takes an explicit PNG, JPEG, or GIF format and consumes from the
 reader's current position without seeking. Compressed input is read
 incrementally; the decoded RGBA image is still fully owned in memory.
 

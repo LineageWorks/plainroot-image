@@ -1,7 +1,7 @@
 project(
   'plainroot-image',
   'cpp',
-  version: '0.2.0',
+  version: '0.3.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -15,6 +15,31 @@ project(
 png_dep = dependency('libpng', version: '>= 1.6')
 jpeg_dep = dependency('libjpeg', version: '>= 3.0')
 core_dep = dependency('plainroot-core', version: '>= 0.6.0')
+cpp = meson.get_compiler('cpp')
+
+gif_dep = declare_dependency()
+gif_dep_found = false
+cmake_program = find_program('cmake', required: false)
+if cmake_program.found()
+  cmake_gif_dep = dependency('GIF', method: 'cmake', required: false)
+  if cmake_gif_dep.found()
+    gif_dep = cmake_gif_dep
+    gif_dep_found = true
+    message('Using giflib found through CMake')
+  endif
+endif
+
+if not gif_dep_found
+  if not cpp.has_header('gif_lib.h')
+    error('giflib development header gif_lib.h is required')
+  endif
+  gif_library = cpp.find_library('gif', required: false)
+  if not gif_library.found()
+    error('giflib library libgif is required')
+  endif
+  gif_dep = declare_dependency(dependencies: [gif_library])
+  message('Using giflib found through the compiler')
+endif
 
 image_library = library(
   'plainroot-image',
@@ -22,7 +47,8 @@ image_library = library(
   'src/image_cpp.cpp',
   'src/png_decoder.cpp',
   'src/jpeg_decoder.cpp',
-  dependencies: [core_dep, png_dep, jpeg_dep],
+  'src/gif_decoder.cpp',
+  dependencies: [core_dep, png_dep, jpeg_dep, gif_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_IMAGE_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -41,7 +67,8 @@ pkg = import('pkgconfig')
 pkg.generate(
   image_library,
   name: 'plainroot-image',
-  description: 'PNG and JPEG decoding to owned RGBA8 images for PlainrootDE',
+  description: 'PNG, JPEG, and GIF decoding to owned RGBA8 images ' +
+              'for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
   requires: ['plainroot-core >= 0.6.0'],
