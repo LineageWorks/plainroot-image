@@ -9,10 +9,11 @@ pixels through any rendering backend.
 
 The single-image API returns the first GIF frame, the first TIFF directory, or
 the single still image for other formats. Animated GIF, WebP, and JPEG XL are
-not played by this API. GIF preserves transparency and interlaced rows. WebP
-supports static lossy and lossless images with alpha. JPEG XL is converted to
-sRGB, applies encoded orientation, and supports SDR integer samples; HDR and
-floating-point samples are rejected. BMP supports common Windows DIB headers,
+not played by this API. JPEG EXIF orientation is applied to the decoded pixels.
+GIF preserves transparency and interlaced rows. WebP supports static lossy and
+lossless images with alpha. JPEG XL is converted to sRGB, applies encoded
+orientation, and supports SDR integer samples; HDR and floating-point samples
+are rejected. BMP supports common Windows DIB headers,
 indexed and RGB pixels, bitfields, top-down and bottom-up rows, and row padding.
 TIFF uses libtiff's RGBA conversion for common RGB, grayscale, and palette
 profiles in striped or tiled files; it requires a seekable reader with a known

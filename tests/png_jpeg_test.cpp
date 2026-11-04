@@ -65,6 +65,133 @@ std::vector<uint8_t> encode_jpeg(const std::vector<uint8_t> &rgba,
   return encoded;
 }
 
+std::vector<uint8_t> add_exif_orientation(const std::vector<uint8_t> &jpeg,
+                                         uint8_t orientation,
+                                         bool little_endian = true) {
+  if (jpeg.size() < 2 || jpeg[0] != 0xff || jpeg[1] != 0xd8)
+    return {};
+  std::array<uint8_t, 36> marker{
+      0xff, 0xe1, 0x00, 0x22, 'E', 'x', 'i', 'f', 0x00, 0x00,
+      'I',  'I',  0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00,
+      0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  if (little_endian) {
+    marker[28] = orientation;
+  } else {
+    marker[10] = 'M';
+    marker[11] = 'M';
+    marker[12] = 0x00;
+    marker[13] = 0x2a;
+    marker[14] = 0x00;
+    marker[15] = 0x00;
+    marker[16] = 0x00;
+    marker[17] = 0x08;
+    marker[18] = 0x00;
+    marker[19] = 0x01;
+    marker[20] = 0x01;
+    marker[21] = 0x12;
+    marker[22] = 0x00;
+    marker[23] = 0x03;
+    marker[24] = 0x00;
+    marker[25] = 0x00;
+    marker[26] = 0x00;
+    marker[27] = 0x01;
+    marker[28] = 0x00;
+    marker[29] = orientation;
+  }
+  std::vector<uint8_t> result;
+  result.reserve(jpeg.size() + marker.size());
+  result.insert(result.end(), jpeg.begin(), jpeg.begin() + 2);
+  result.insert(result.end(), marker.begin(), marker.end());
+  result.insert(result.end(), jpeg.begin() + 2, jpeg.end());
+  return result;
+}
+
+bool load_jpeg(const std::vector<uint8_t> &encoded,
+               plainroot::image::Image &image) {
+  plainroot::core::stream::Reader reader;
+  std::string error;
+  return plainroot::core::stream::Reader::open_memory(as_bytes(encoded),
+                                                       reader) ==
+             PLAINROOT_CORE_STREAM_OK &&
+         plainroot::image::Image::load_reader(
+             reader, plainroot::image::Format::jpeg, &image, &error);
+}
+
+bool test_exif_orientations(const std::vector<uint8_t> &base_jpeg) {
+  plainroot::image::Image source;
+  if (!check(load_jpeg(base_jpeg, source),
+             "could not decode base JPEG for orientation comparisons"))
+    return false;
+
+  for (const bool little_endian : {true, false}) {
+    for (uint8_t orientation = 1; orientation <= 8; ++orientation) {
+      const auto oriented_jpeg =
+          add_exif_orientation(base_jpeg, orientation, little_endian);
+      plainroot::image::Image oriented;
+      if (!check(load_jpeg(oriented_jpeg, oriented),
+                 "could not decode JPEG with EXIF orientation"))
+        return false;
+      const bool swaps_dimensions = orientation >= 5;
+      const uint32_t expected_width =
+          swaps_dimensions ? source.height() : source.width();
+      const uint32_t expected_height =
+          swaps_dimensions ? source.width() : source.height();
+      if (!check(oriented.width() == expected_width &&
+                     oriented.height() == expected_height,
+                 "EXIF orientation produced incorrect dimensions"))
+        return false;
+
+      for (uint32_t y = 0; y < source.height(); ++y) {
+        for (uint32_t x = 0; x < source.width(); ++x) {
+          uint32_t destination_x = x;
+          uint32_t destination_y = y;
+          switch (orientation) {
+            case 2:
+              destination_x = source.width() - 1 - x;
+              break;
+            case 3:
+              destination_x = source.width() - 1 - x;
+              destination_y = source.height() - 1 - y;
+              break;
+            case 4:
+              destination_y = source.height() - 1 - y;
+              break;
+            case 5:
+              destination_x = y;
+              destination_y = x;
+              break;
+            case 6:
+              destination_x = source.height() - 1 - y;
+              destination_y = x;
+              break;
+            case 7:
+              destination_x = source.height() - 1 - y;
+              destination_y = source.width() - 1 - x;
+              break;
+            case 8:
+              destination_x = y;
+              destination_y = source.width() - 1 - x;
+              break;
+            default:
+              break;
+          }
+          const size_t source_offset =
+              (static_cast<size_t>(y) * source.width() + x) * 4;
+          const size_t destination_offset =
+              (static_cast<size_t>(destination_y) * oriented.width() +
+               destination_x) * 4;
+          if (!check(std::memcmp(source.rgba() + source_offset,
+                                 oriented.rgba() + destination_offset, 4) == 0,
+                     "EXIF orientation mapped a decoded pixel incorrectly"))
+            return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 bool test_png_reader(const std::vector<uint8_t> &encoded,
                      const std::vector<uint8_t> &expected) {
   constexpr size_t prefix_size = 7;
@@ -153,5 +280,10 @@ bool test_png_jpeg() {
       !test_rejects_truncated(jpeg, plainroot::image::Format::jpeg))
     return false;
   return test_png_reader(png, rgba) && test_jpeg_reader_c_api(jpeg) &&
+         test_exif_orientations(encode_jpeg(
+             std::vector<uint8_t>{255, 0, 0, 255, 0, 255, 0, 255,
+                                  0, 0, 255, 255, 255, 255, 0, 255,
+                                  0, 255, 255, 255, 255, 0, 255, 255},
+             3, 2)) &&
          test_file_api(png, rgba, ".png", kWidth, kHeight);
 }
