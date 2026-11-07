@@ -48,6 +48,14 @@ typedef enum plainroot_image_format_v1 {
   PLAINROOT_IMAGE_FORMAT_SVG = 8,
   PLAINROOT_IMAGE_FORMAT_ICO = 9,
   PLAINROOT_IMAGE_FORMAT_ICNS = 10,
+  PLAINROOT_IMAGE_FORMAT_AVIF = 11,
+  PLAINROOT_IMAGE_FORMAT_HEIF = 12,
+  PLAINROOT_IMAGE_FORMAT_CAMERA_RAW = 13,
+  PLAINROOT_IMAGE_FORMAT_JPEG_2000 = 14,
+  PLAINROOT_IMAGE_FORMAT_TGA = 15,
+  PLAINROOT_IMAGE_FORMAT_NETPBM = 16,
+  PLAINROOT_IMAGE_FORMAT_OPENEXR = 17,
+  PLAINROOT_IMAGE_FORMAT_RADIANCE_HDR = 18,
 } plainroot_image_format_v1;
 
 /* Optional size hint for vector and icon-container files. Set both dimensions
@@ -73,11 +81,14 @@ typedef struct plainroot_image_data_v1 {
 } plainroot_image_data_v1;
 
 PLAINROOT_IMAGE_API uint32_t plainroot_image_abi_version(void);
-/* Supports PNG, JPEG, GIF, BMP, WebP, JPEG XL, TIFF, SVG, ICO, and ICNS. GIF
- * and TIFF decoding return the first frame/directory. Dimensions are limited
- * to 16384 on either side and 64 million pixels total. The output is set to
- * NULL on failure. File signatures are used to identify formats where
- * available; SVG also accepts a .svg extension when it has no signature. */
+/* Supports PNG, JPEG, GIF, BMP, WebP, JPEG XL, TIFF, static SVG, ICO, ICNS,
+ * AVIF, HEIF/HEIC, Camera RAW, JPEG 2000, TGA, Netpbm, OpenEXR, and Radiance
+ * HDR. Animated and multi-page formats return their first still image.
+ * General dimensions are limited to 16384 on either side and 64 million
+ * pixels total; Camera RAW is limited to 32 million sensor pixels and OpenEXR
+ * to 16 million decoded pixels. The output is set to NULL on failure. File
+ * signatures are used where available; SVG, TGA, and Camera RAW may also be
+ * selected by a recognized extension. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_file_v1(
     const char *path, plainroot_image **image, char *error_buffer,
     size_t error_buffer_size);
@@ -89,15 +100,14 @@ plainroot_image_load_file_with_options_v1(
     const char *path, const plainroot_image_decode_options_v1 *options,
     plainroot_image **image, char *error_buffer,
     size_t error_buffer_size);
-/* Decodes PNG, JPEG, GIF, BMP, WebP, JPEG XL, or SVG from the reader's current
- * position without seeking. SVG uses its intrinsic size. The reader is
- * borrowed, consumed synchronously, and must not be used concurrently. TIFF,
- * ICO, and ICNS require load_seekable_reader_v1. */
+/* Decodes formats from the reader's current position without seeking. The
+ * reader is borrowed, consumed synchronously, and must not be used
+ * concurrently. TIFF, ICO, and ICNS require load_seekable_reader_v1. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_reader_v1(
     plainroot_core_stream_reader *reader, plainroot_image_format_v1 format,
     plainroot_image **image, char *error_buffer, size_t error_buffer_size);
 /* Like load_reader_v1, but permits decoders that need seeking. The reader must
- * advertise the SEEKABLE capability. TIFF, ICO, and ICNS use this entry point. */
+ * advertise the SEEKABLE capability. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1
 plainroot_image_load_seekable_reader_v1(
     plainroot_core_stream_reader *reader, plainroot_image_format_v1 format,

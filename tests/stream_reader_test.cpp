@@ -19,5 +19,9 @@ int main(int argc, char **argv) {
     return test_svg() ? 0 : 1;
   if (suite == "icons")
     return test_icon_containers() ? 0 : 1;
+  if (suite == "simple-raster")
+    return test_simple_raster_formats() ? 0 : 1;
+  if (suite == "modern-raster")
+    return test_modern_raster_formats() ? 0 : 1;
   return 2;
 }

@@ -54,6 +54,22 @@ bool load_jxl(plainroot_core_stream_reader* reader, plainroot_image* image,
               std::string* error);
 bool load_tiff(plainroot_core_stream_reader* reader, plainroot_image* image,
                std::string* error);
+bool load_tga(plainroot_core_stream_reader* reader, plainroot_image* image,
+              std::string* error);
+bool load_netpbm(plainroot_core_stream_reader* reader, plainroot_image* image,
+                 std::string* error);
+bool load_radiance_hdr(plainroot_core_stream_reader* reader,
+                       plainroot_image* image, std::string* error);
+bool load_camera_raw(plainroot_core_stream_reader* reader,
+                     plainroot_image* image, std::string* error);
+bool load_openexr(plainroot_core_stream_reader* reader,
+                  plainroot_image* image, std::string* error);
+bool load_avif(plainroot_core_stream_reader* reader, plainroot_image* image,
+               std::string* error);
+bool load_heif(plainroot_core_stream_reader* reader, plainroot_image* image,
+               std::string* error);
+bool load_jpeg2000(plainroot_core_stream_reader* reader, plainroot_image* image,
+                   std::string* error);
 bool load_svg(plainroot_core_stream_reader* reader, plainroot_image* image,
               uint32_t target_width_px, uint32_t target_height_px,
               std::string* error);

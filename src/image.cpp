@@ -9,8 +9,75 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace plainroot::image::internal {
+namespace {
+
+uint32_t read_be32(const uint8_t* bytes) {
+  return (static_cast<uint32_t>(bytes[0]) << 24U) |
+         (static_cast<uint32_t>(bytes[1]) << 16U) |
+         (static_cast<uint32_t>(bytes[2]) << 8U) |
+         static_cast<uint32_t>(bytes[3]);
+}
+
+uint64_t read_be64(const uint8_t* bytes) {
+  return (static_cast<uint64_t>(read_be32(bytes)) << 32U) |
+         static_cast<uint64_t>(read_be32(bytes + 4));
+}
+
+plainroot_image_format_v1 detect_bmff_format(const uint8_t* bytes,
+                                               size_t size) {
+  if (bytes == nullptr || size < 16 ||
+      std::memcmp(bytes + 4, "ftyp", 4) != 0)
+    return {};
+
+  uint64_t box_size = read_be32(bytes);
+  size_t major_brand_offset = 8;
+  size_t compatible_brands_offset = 16;
+  if (box_size == 1) {
+    if (size < 24) return {};
+    box_size = read_be64(bytes + 8);
+    major_brand_offset = 16;
+    compatible_brands_offset = 24;
+  } else if (box_size == 0) {
+    box_size = size;
+  }
+  if (box_size < compatible_brands_offset) return {};
+
+  const size_t box_end = static_cast<size_t>(
+      std::min<uint64_t>(box_size, static_cast<uint64_t>(size)));
+  if (box_end < compatible_brands_offset) return {};
+  const auto brand_is = [bytes](size_t offset, std::string_view brand) {
+    return brand.size() == 4 && std::memcmp(bytes + offset, brand.data(), 4) == 0;
+  };
+  bool avif = brand_is(major_brand_offset, "avif") ||
+              brand_is(major_brand_offset, "avis");
+  bool heif = brand_is(major_brand_offset, "mif1") ||
+              brand_is(major_brand_offset, "mif2") ||
+              brand_is(major_brand_offset, "heic") ||
+              brand_is(major_brand_offset, "heix") ||
+              brand_is(major_brand_offset, "hevc") ||
+              brand_is(major_brand_offset, "hevx") ||
+              brand_is(major_brand_offset, "heim") ||
+              brand_is(major_brand_offset, "heis") ||
+              brand_is(major_brand_offset, "heif") ||
+              brand_is(major_brand_offset, "msf1");
+  for (size_t offset = compatible_brands_offset;
+       offset + 4 <= box_end; offset += 4) {
+    avif = avif || brand_is(offset, "avif") || brand_is(offset, "avis");
+    heif = heif || brand_is(offset, "mif1") || brand_is(offset, "mif2") ||
+           brand_is(offset, "heic") || brand_is(offset, "heix") ||
+           brand_is(offset, "hevc") || brand_is(offset, "hevx") ||
+           brand_is(offset, "heim") || brand_is(offset, "heis") ||
+           brand_is(offset, "heif") || brand_is(offset, "msf1");
+  }
+  if (avif) return PLAINROOT_IMAGE_FORMAT_AVIF;
+  if (heif) return PLAINROOT_IMAGE_FORMAT_HEIF;
+  return {};
+}
+
+}  // namespace
 
 bool load_reader(plainroot_core_stream_reader* reader,
                  plainroot_image_format_v1 format, plainroot_image* image,
@@ -28,6 +95,22 @@ bool load_reader(plainroot_core_stream_reader* reader,
       return load_webp(reader, image, error);
     case PLAINROOT_IMAGE_FORMAT_JPEG_XL:
       return load_jxl(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_AVIF:
+      return load_avif(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_HEIF:
+      return load_heif(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_JPEG_2000:
+      return load_jpeg2000(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_TGA:
+      return load_tga(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_NETPBM:
+      return load_netpbm(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_RADIANCE_HDR:
+      return load_radiance_hdr(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_CAMERA_RAW:
+      return load_camera_raw(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_OPENEXR:
+      return load_openexr(reader, image, error);
     case PLAINROOT_IMAGE_FORMAT_SVG:
       return load_svg(reader, image, 0, 0, error);
     case PLAINROOT_IMAGE_FORMAT_ICO:
@@ -42,7 +125,8 @@ bool load_reader(plainroot_core_stream_reader* reader,
     default:
       if (error != nullptr)
         *error = "unsupported image format (use PNG, JPEG, GIF, BMP, WebP, "
-                 "JPEG XL, TIFF, SVG, ICO, or ICNS)";
+                 "JPEG XL, TIFF, SVG, ICO, ICNS, AVIF, HEIF/HEIC, Camera RAW, "
+                 "JPEG 2000, TGA, Netpbm, OpenEXR, or Radiance HDR)";
       return false;
   }
 }
@@ -99,6 +183,40 @@ bool load_file(const std::string& path, plainroot_image* image,
     extension_format = PLAINROOT_IMAGE_FORMAT_ICO;
   else if (extension == ".icns")
     extension_format = PLAINROOT_IMAGE_FORMAT_ICNS;
+  else if (extension == ".avif")
+    extension_format = PLAINROOT_IMAGE_FORMAT_AVIF;
+  else if (extension == ".heif" || extension == ".heic")
+    extension_format = PLAINROOT_IMAGE_FORMAT_HEIF;
+  else if (extension == ".3fr" || extension == ".arw" ||
+           extension == ".bay" || extension == ".cap" ||
+           extension == ".crw" || extension == ".cr2" ||
+           extension == ".cr3" || extension == ".crn" ||
+           extension == ".dcr" ||
+           extension == ".dng" || extension == ".erf" ||
+           extension == ".fff" || extension == ".gpr" ||
+           extension == ".iiq" ||
+           extension == ".k25" || extension == ".kdc" ||
+           extension == ".mdc" || extension == ".mef" ||
+           extension == ".mos" || extension == ".mrw" ||
+           extension == ".nef" || extension == ".nrw" ||
+           extension == ".orf" || extension == ".pef" ||
+           extension == ".ptx" || extension == ".raf" ||
+           extension == ".raw" || extension == ".rwl" ||
+           extension == ".rw2" || extension == ".sr2" ||
+           extension == ".srf" || extension == ".srw" ||
+           extension == ".sti" || extension == ".x3f")
+    extension_format = PLAINROOT_IMAGE_FORMAT_CAMERA_RAW;
+  else if (extension == ".jp2" || extension == ".j2k")
+    extension_format = PLAINROOT_IMAGE_FORMAT_JPEG_2000;
+  else if (extension == ".tga")
+    extension_format = PLAINROOT_IMAGE_FORMAT_TGA;
+  else if (extension == ".pbm" || extension == ".pgm" ||
+           extension == ".ppm" || extension == ".pnm")
+    extension_format = PLAINROOT_IMAGE_FORMAT_NETPBM;
+  else if (extension == ".exr")
+    extension_format = PLAINROOT_IMAGE_FORMAT_OPENEXR;
+  else if (extension == ".hdr" || extension == ".rgbe")
+    extension_format = PLAINROOT_IMAGE_FORMAT_RADIANCE_HDR;
 
   plainroot::core::stream::Reader reader;
   const auto result =
@@ -115,7 +233,7 @@ bool load_file(const std::string& path, plainroot_image* image,
     if (error != nullptr) *error = "unable to inspect image stream";
     return false;
   }
-  std::array<uint8_t, 12> signature{};
+  std::array<uint8_t, 4096> signature{};
   size_t bytes_read = 0;
   while (bytes_read < signature.size()) {
     size_t count = 0;
@@ -138,6 +256,8 @@ bool load_file(const std::string& path, plainroot_image* image,
     return false;
   }
 
+  const plainroot_image_format_v1 bmff_format =
+      detect_bmff_format(signature.data(), bytes_read);
   plainroot_image_format_v1 format{};
   if (bytes_read >= 8 &&
       std::memcmp(signature.data(), "\x89PNG\r\n\x1a\n", 8) == 0) {
@@ -167,13 +287,39 @@ bool load_file(const std::string& path, plainroot_image* image,
               std::memcmp(signature.data(), "MM\0*", 4) == 0 ||
               std::memcmp(signature.data(), "II+\0", 4) == 0 ||
               std::memcmp(signature.data(), "MM\0+", 4) == 0)) {
-    format = PLAINROOT_IMAGE_FORMAT_TIFF;
+    format = extension_format == PLAINROOT_IMAGE_FORMAT_CAMERA_RAW
+                 ? PLAINROOT_IMAGE_FORMAT_CAMERA_RAW
+                 : PLAINROOT_IMAGE_FORMAT_TIFF;
   } else if (bytes_read >= 4 && signature[0] == 0 && signature[1] == 0 &&
              signature[2] == 1 && signature[3] == 0) {
     format = PLAINROOT_IMAGE_FORMAT_ICO;
   } else if (bytes_read >= 4 &&
              std::memcmp(signature.data(), "icns", 4) == 0) {
     format = PLAINROOT_IMAGE_FORMAT_ICNS;
+  } else if (bmff_format != 0) {
+    format = bmff_format;
+  } else if (bytes_read >= 12 &&
+             std::memcmp(signature.data(), "\0\0\0\x0cjP  \r\n\x87\n", 12) ==
+                 0) {
+    format = PLAINROOT_IMAGE_FORMAT_JPEG_2000;
+  } else if (bytes_read >= 4 && signature[0] == 0xff &&
+             signature[1] == 0x4f && signature[2] == 0xff &&
+             signature[3] == 0x51) {
+    format = PLAINROOT_IMAGE_FORMAT_JPEG_2000;
+  } else if (bytes_read >= 4 && signature[0] == 0x76 &&
+             signature[1] == 0x2f && signature[2] == 0x31 &&
+             signature[3] == 0x01) {
+    format = PLAINROOT_IMAGE_FORMAT_OPENEXR;
+  } else if (bytes_read >= 10 &&
+             (std::memcmp(signature.data(), "#?RADIANCE", 10) == 0 ||
+              std::memcmp(signature.data(), "#?RGBE", 6) == 0)) {
+    format = PLAINROOT_IMAGE_FORMAT_RADIANCE_HDR;
+  } else if (bytes_read >= 2 && signature[0] == 'P' &&
+             signature[1] >= '1' && signature[1] <= '6') {
+    format = PLAINROOT_IMAGE_FORMAT_NETPBM;
+  } else if (extension_format == PLAINROOT_IMAGE_FORMAT_TGA ||
+             extension_format == PLAINROOT_IMAGE_FORMAT_CAMERA_RAW) {
+    format = extension_format;
   } else if (extension_format == PLAINROOT_IMAGE_FORMAT_SVG ||
              (bytes_read >= 4 && signature[0] == '<')) {
     format = PLAINROOT_IMAGE_FORMAT_SVG;
@@ -215,7 +361,10 @@ plainroot_image_result_v1 classify_error(const std::string& message) {
     return PLAINROOT_IMAGE_RESULT_IO_ERROR;
   if (message.starts_with("unsupported image format"))
     return PLAINROOT_IMAGE_RESULT_UNSUPPORTED_FORMAT;
-  if (message.find("dimensions are too large") != std::string::npos)
+  if (message.find("dimensions are too large") != std::string::npos ||
+      message.find("encoded input exceeds") != std::string::npos ||
+      message.find("working set exceeds") != std::string::npos ||
+      message.find("requires excessive padding") != std::string::npos)
     return PLAINROOT_IMAGE_RESULT_TOO_LARGE;
   return PLAINROOT_IMAGE_RESULT_DECODE_ERROR;
 }

@@ -18,6 +18,21 @@ webp_dep = dependency('libwebp', version: '>= 1.2.0')
 jxl_dep = dependency('libjxl', version: '>= 0.7.0')
 tiff_dep = dependency('libtiff-4', version: '>= 4.5.0')
 rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
+avif_dep = dependency('libavif', version: '>= 1.0.0')
+heif_dep = dependency('libheif', version: '>= 1.20.0')
+openjpeg_dep = dependency('libopenjp2', version: '>= 2.5.0')
+libraw_dep = dependency('libraw_r', version: '>= 0.21.0', required: false)
+if not libraw_dep.found()
+  libraw_dep = dependency('libraw', version: '>= 0.21.0', required: false)
+endif
+if not libraw_dep.found()
+  libraw_dep = dependency('LibRaw', version: '>= 0.21.0', method: 'cmake',
+                          required: false)
+endif
+if not libraw_dep.found()
+  error('LibRaw >= 0.21.0 is required for Camera RAW image support')
+endif
+openexr_dep = dependency('OpenEXR', version: '>= 3.1.0')
 core_dep = dependency('plainroot-core', version: '>= 0.6.0')
 cpp = meson.get_compiler('cpp')
 
@@ -56,10 +71,15 @@ image_library = library(
   'src/webp_decoder.cpp',
   'src/jxl_decoder.cpp',
   'src/tiff_decoder.cpp',
+  'src/simple_raster_decoders.cpp',
+  'src/modern_raster_decoders.cpp',
+  'src/raw_decoder.cpp',
+  'src/openexr_decoder.cpp',
   'src/svg_decoder.cpp',
   'src/icon_container_decoder.cpp',
   dependencies: [core_dep, png_dep, jpeg_dep, gif_dep, webp_dep, jxl_dep,
-                 tiff_dep, rsvg_dep],
+                 tiff_dep, rsvg_dep, avif_dep, heif_dep, openjpeg_dep,
+                 libraw_dep, openexr_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_IMAGE_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -78,8 +98,7 @@ pkg = import('pkgconfig')
 pkg.generate(
   image_library,
   name: 'plainroot-image',
-  description: 'PNG, JPEG, GIF, BMP, WebP, JPEG XL, TIFF, SVG, ICO, and ICNS ' +
-              'decoding to owned RGBA8 images ' +
+  description: 'Common raster, vector, and icon image decoding to owned RGBA8 images ' +
               'for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
@@ -95,9 +114,12 @@ image_stream_test = executable(
   'tests/tiff_test.cpp',
   'tests/svg_test.cpp',
   'tests/icon_containers_test.cpp',
+  'tests/simple_raster_formats_test.cpp',
+  'tests/modern_raster_formats_test.cpp',
   link_with: image_library,
   dependencies: [core_dep, png_dep, jpeg_dep, gif_dep, webp_dep, jxl_dep,
-                 tiff_dep],
+                 tiff_dep, avif_dep, heif_dep, openjpeg_dep, libraw_dep,
+                 openexr_dep],
   include_directories: include_directories('include'),
   install: false,
 )
@@ -108,3 +130,7 @@ test('plainroot-image WebP and JPEG XL', image_stream_test,
 test('plainroot-image TIFF', image_stream_test, args: ['tiff'])
 test('plainroot-image SVG', image_stream_test, args: ['svg'])
 test('plainroot-image icon containers', image_stream_test, args: ['icons'])
+test('plainroot-image TGA, Netpbm, and Radiance HDR', image_stream_test,
+     args: ['simple-raster'])
+test('plainroot-image AVIF, HEIF, and JPEG 2000', image_stream_test,
+     args: ['modern-raster'])

@@ -1,11 +1,16 @@
 # plainroot-image
 
 `plainroot-image` 0.5.0 decodes PNG, JPEG, GIF, BMP, WebP, JPEG XL, TIFF, static
-SVG, ICO, and ICNS into immutable, owned straight-alpha RGBA8 pixel buffers.
-File loading detects formats from content and rejects recognized
-extension/content mismatches. Images are limited to 16384 pixels per side and
-64 million pixels total. The library has no Wayland, Vulkan, or UI dependency;
-callers upload its pixels through any rendering backend.
+SVG, ICO, ICNS, AVIF, HEIF/HEIC, Camera RAW, JPEG 2000, TGA, Netpbm, OpenEXR,
+and Radiance HDR into immutable, owned straight-alpha RGBA8 pixel buffers.
+File loading detects formats from content where the format has a reliable
+signature and rejects recognized extension/content mismatches. TGA and Camera
+RAW may be selected by recognized suffix because their containers do not have
+one reliable signature across the supported profile. Images are limited to
+16384 pixels per side and 64 megapixels, with lower format-specific limits for
+Camera RAW and OpenEXR. Whole-buffer decoder adapters cap encoded input at
+512 MiB. The library has no Wayland, Vulkan, or UI dependency; callers upload
+its pixels through any rendering backend.
 
 The single-image API returns the first GIF frame, the first TIFF directory, or
 the single still image for other formats. Animated GIF, WebP, and JPEG XL are
@@ -19,6 +24,39 @@ TIFF uses libtiff's RGBA conversion for common RGB, grayscale, and palette
 profiles in striped or tiled files; it requires a seekable reader with a known
 size. TIFF orientations that rotate axes, unusual sample layouts, and ICC
 profile conversion are not supported.
+
+AVIF decodes its primary still item to 8-bit sRGB/BT.709 SDR RGBA; animation
+tracks and additional images are not exposed. Embedded ICC profiles,
+wide-gamut/HDR profiles, and crop or orientation transforms are rejected.
+HEIF/HEIC decodes the primary still image to sRGB RGBA with strict decoding
+and one codec thread; PQ/HLG HDR is rejected, and supported codecs depend on
+the installed libheif plugins. JPEG 2000 accepts
+JP2 and raw J2K streams with grayscale, RGB, and declared RGBA layouts up to
+16-bit components; ICC profiles and unsupported component/color layouts are
+rejected.
+
+Camera RAW uses LibRaw with camera white balance, sRGB output, metadata
+orientation, and no automatic brightness adjustment. It produces opaque
+8-bit RGB converted to RGBA8 and rejects sensor data above 32 megapixels or
+LibRaw raw allocations above 512 MiB. The file loader routes common RAW
+suffixes to LibRaw: `.3fr`, `.arw`, `.bay`, `.cap`, `.crw`, `.cr2`, `.cr3`,
+`.crn`, `.dcr`, `.dng`, `.erf`, `.fff`, `.gpr`, `.iiq`, `.k25`, `.kdc`, `.mdc`,
+`.mef`, `.mos`, `.mrw`, `.nef`, `.nrw`, `.orf`, `.pef`, `.ptx`, `.raf`, `.raw`,
+`.rwl`, `.rw2`, `.sr2`, `.srf`, `.srw`, `.sti`, and `.x3f`. LibRaw identifies
+camera data by content; the suffix list lets file-oriented consumers discover
+likely RAW files without claiming that every listed file is decodable by every
+build.
+
+TGA supports indexed, truecolor, and grayscale raw/RLE images, including the
+four image-origin directions. Netpbm supports PBM, PGM, and PPM variants P1–P6
+with ASCII/binary and 8-/16-bit gray or RGB samples. Radiance HDR supports RGBE
+flat pixels and modern per-scanline RLE; HDR values are tone-mapped to sRGB.
+OpenEXR supports flat scanline RGB(A) and grayscale Y(A) HALF/FLOAT channels
+with standard sRGB chromaticities or unspecified primaries. It unpremultiplies
+color channels, preserves color samples when alpha is zero, applies a Reinhard
+tone map, and returns sRGB RGBA8. OpenEXR is limited to 16 megapixels and a
+512 MiB decoded working set; tiled, deep, multipart, UINT, non-sRGB
+chromaticities, and unsupported channel layouts are rejected.
 
 SVG input is rendered through librsvg at 96 DPI. It supports static artwork;
 scripts, animation, and external document references are not loaded. SVG source
@@ -53,18 +91,19 @@ Consumers can depend on the `plainroot-image` Meson/pkg-config module and includ
 `<plainroot/image/image.h>` or `<plainroot/image/image.hpp>`.
 
 The build requires libpng, libjpeg, giflib, libwebp, libjxl, libtiff 4.5 or
-newer, and librsvg 2.52 or newer development files. Meson uses CMake's `GIF`
-dependency when CMake is available; otherwise it checks for `gif_lib.h` and
-`libgif` through the C++ compiler. Decoder libraries are private implementation
-dependencies.
+newer, librsvg 2.52 or newer, libavif 1.0 or newer, libheif 1.20 or newer,
+OpenJPEG 2.5 or newer, LibRaw 0.21 or newer, and OpenEXR 3.1 or newer
+development files. Meson uses CMake's `GIF` dependency when CMake is available;
+otherwise it checks for `gif_lib.h` and `libgif` through the C++ compiler.
+Decoder libraries are private implementation dependencies and are not exposed
+through the public headers.
 
 `Image::load_reader` takes an explicit format and consumes from the reader's
-current position without seeking. It supports PNG, JPEG, GIF, BMP, WebP, JPEG
-XL, and SVG; compressed WebP and JPEG XL input is processed incrementally. TIFF,
-ICO, and ICNS use `Image::load_seekable_reader`, which requires a seekable
-reader with a known size. File loading opens its own seekable core reader and
-selects the decoder from file content. The decoded RGBA image is fully owned in
-memory.
+current position without seeking. It supports every listed format except TIFF,
+ICO, and ICNS; those use `Image::load_seekable_reader`, which requires a
+seekable reader with a known size. File loading opens its own seekable core
+reader and selects the decoder from file content or a documented suffix
+fallback. The decoded RGBA image is fully owned in memory.
 
 Use `DecodeOptions` when a vector or icon-container asset should be rasterized
 or selected for a known pixel size:
@@ -119,8 +158,9 @@ if (open_result == PLAINROOT_CORE_STREAM_OK) {
 }
 ```
 
-For TIFF, call `Image::load_seekable_reader` with
-`plainroot::image::Format::tiff`.
+For TIFF and icon containers, call `Image::load_seekable_reader` with
+`plainroot::image::Format::tiff`, `plainroot::image::Format::ico`, or
+`plainroot::image::Format::icns`.
 
 ## License
 

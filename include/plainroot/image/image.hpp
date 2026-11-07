@@ -21,6 +21,14 @@ enum class Format : uint32_t {
   svg = PLAINROOT_IMAGE_FORMAT_SVG,
   ico = PLAINROOT_IMAGE_FORMAT_ICO,
   icns = PLAINROOT_IMAGE_FORMAT_ICNS,
+  avif = PLAINROOT_IMAGE_FORMAT_AVIF,
+  heif = PLAINROOT_IMAGE_FORMAT_HEIF,
+  camera_raw = PLAINROOT_IMAGE_FORMAT_CAMERA_RAW,
+  jpeg_2000 = PLAINROOT_IMAGE_FORMAT_JPEG_2000,
+  tga = PLAINROOT_IMAGE_FORMAT_TGA,
+  netpbm = PLAINROOT_IMAGE_FORMAT_NETPBM,
+  openexr = PLAINROOT_IMAGE_FORMAT_OPENEXR,
+  radiance_hdr = PLAINROOT_IMAGE_FORMAT_RADIANCE_HDR,
 };
 
 struct DecodeOptions {
@@ -54,8 +62,8 @@ class PLAINROOT_IMAGE_API Image final {
   static bool load_reader(plainroot::core::stream::Reader& reader,
                           Format format, Image* output,
                           std::string* error = nullptr);
-  /* TIFF needs a seekable, sized reader. This overload also accepts the
-   * sequential formats above. */
+  /* TIFF and icon containers need a seekable, sized reader. This overload
+   * also accepts the sequential formats above. */
   static bool load_seekable_reader(plainroot::core::stream::Reader& reader,
                                    Format format, Image* output,
                                    std::string* error = nullptr);
