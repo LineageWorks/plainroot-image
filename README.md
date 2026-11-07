@@ -30,7 +30,8 @@ ICO supports PNG entries and uncompressed DIB entries with 1, 4, 8, 16, 24, or
 ICNS supports PNG-backed representations. Both icon-container formats select
 the largest representation by default and the closest suitable representation
 when a target size is supplied. Unsupported ICO compression and non-PNG ICNS
-entries are rejected.
+payloads are skipped; an ICNS file without a supported PNG-backed entry is
+rejected.
 
 The public API depends on `plainroot-core >= 0.6.0` for stream readers. Codec
 libraries are implementation dependencies and are not exposed in the public
