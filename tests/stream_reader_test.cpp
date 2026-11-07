@@ -15,5 +15,9 @@ int main(int argc, char **argv) {
     return test_webp_jpeg_xl() ? 0 : 1;
   if (suite == "tiff")
     return test_tiff() ? 0 : 1;
+  if (suite == "svg")
+    return test_svg() ? 0 : 1;
+  if (suite == "icons")
+    return test_icon_containers() ? 0 : 1;
   return 2;
 }

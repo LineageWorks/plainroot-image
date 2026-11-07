@@ -6,6 +6,11 @@ namespace plainroot::image {
 
 bool Image::load_file(std::string_view path, Image* output,
                       std::string* error) {
+  return load_file(path, DecodeOptions{}, output, error);
+}
+
+bool Image::load_file(std::string_view path, const DecodeOptions& options,
+                      Image* output, std::string* error) {
   if (output == nullptr || path.empty()) {
     if (error != nullptr) *error = "image output and path are required";
     return false;
@@ -14,8 +19,11 @@ bool Image::load_file(std::string_view path, Image* output,
     const std::string path_copy(path);
     std::array<char, 512> message{};
     plainroot_image* handle = nullptr;
-    const auto result = ::plainroot_image_load_file_v1(
-        path_copy.c_str(), &handle, message.data(), message.size());
+    const plainroot_image_decode_options_v1 c_options{
+        sizeof(plainroot_image_decode_options_v1), options.target_width_px,
+        options.target_height_px};
+    const auto result = ::plainroot_image_load_file_with_options_v1(
+        path_copy.c_str(), &c_options, &handle, message.data(), message.size());
     if (result != PLAINROOT_IMAGE_RESULT_OK) {
       if (error != nullptr)
         *error = message[0] == '\0' ? "unable to load image" : message.data();

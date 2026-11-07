@@ -28,6 +28,13 @@ bool load_reader(plainroot_core_stream_reader* reader,
       return load_webp(reader, image, error);
     case PLAINROOT_IMAGE_FORMAT_JPEG_XL:
       return load_jxl(reader, image, error);
+    case PLAINROOT_IMAGE_FORMAT_SVG:
+      return load_svg(reader, image, 0, 0, error);
+    case PLAINROOT_IMAGE_FORMAT_ICO:
+    case PLAINROOT_IMAGE_FORMAT_ICNS:
+      if (error != nullptr)
+        *error = "icon container decoding requires a seekable reader";
+      return false;
     case PLAINROOT_IMAGE_FORMAT_TIFF:
       if (error != nullptr)
         *error = "TIFF decoding requires a seekable reader";
@@ -35,14 +42,16 @@ bool load_reader(plainroot_core_stream_reader* reader,
     default:
       if (error != nullptr)
         *error = "unsupported image format (use PNG, JPEG, GIF, BMP, WebP, "
-                 "JPEG XL, or TIFF)";
+                 "JPEG XL, TIFF, SVG, ICO, or ICNS)";
       return false;
   }
 }
 
 bool load_seekable_reader(plainroot_core_stream_reader* reader,
                           plainroot_image_format_v1 format,
-                          plainroot_image* image, std::string* error) {
+                          plainroot_image* image, std::string* error,
+                          uint32_t target_width_px,
+                          uint32_t target_height_px) {
   plainroot_core_stream_info_v1 info{};
   info.struct_size = sizeof(info);
   if (reader == nullptr ||
@@ -54,10 +63,15 @@ bool load_seekable_reader(plainroot_core_stream_reader* reader,
   }
   if (format == PLAINROOT_IMAGE_FORMAT_TIFF)
     return load_tiff(reader, image, error);
+  if (format == PLAINROOT_IMAGE_FORMAT_ICO ||
+      format == PLAINROOT_IMAGE_FORMAT_ICNS)
+    return load_icon_container(reader, format, image, target_width_px,
+                               target_height_px, error);
   return load_reader(reader, format, image, error);
 }
 
 bool load_file(const std::string& path, plainroot_image* image,
+               uint32_t target_width_px, uint32_t target_height_px,
                std::string* error) {
   std::string extension = std::filesystem::path(path).extension().string();
   std::transform(extension.begin(), extension.end(), extension.begin(),
@@ -79,6 +93,12 @@ bool load_file(const std::string& path, plainroot_image* image,
     extension_format = PLAINROOT_IMAGE_FORMAT_JPEG_XL;
   else if (extension == ".tif" || extension == ".tiff")
     extension_format = PLAINROOT_IMAGE_FORMAT_TIFF;
+  else if (extension == ".svg")
+    extension_format = PLAINROOT_IMAGE_FORMAT_SVG;
+  else if (extension == ".ico")
+    extension_format = PLAINROOT_IMAGE_FORMAT_ICO;
+  else if (extension == ".icns")
+    extension_format = PLAINROOT_IMAGE_FORMAT_ICNS;
 
   plainroot::core::stream::Reader reader;
   const auto result =
@@ -148,6 +168,15 @@ bool load_file(const std::string& path, plainroot_image* image,
               std::memcmp(signature.data(), "II+\0", 4) == 0 ||
               std::memcmp(signature.data(), "MM\0+", 4) == 0)) {
     format = PLAINROOT_IMAGE_FORMAT_TIFF;
+  } else if (bytes_read >= 4 && signature[0] == 0 && signature[1] == 0 &&
+             signature[2] == 1 && signature[3] == 0) {
+    format = PLAINROOT_IMAGE_FORMAT_ICO;
+  } else if (bytes_read >= 4 &&
+             std::memcmp(signature.data(), "icns", 4) == 0) {
+    format = PLAINROOT_IMAGE_FORMAT_ICNS;
+  } else if (extension_format == PLAINROOT_IMAGE_FORMAT_SVG ||
+             (bytes_read >= 4 && signature[0] == '<')) {
+    format = PLAINROOT_IMAGE_FORMAT_SVG;
   } else {
     if (error != nullptr) {
       *error = extension_format == 0
@@ -162,7 +191,11 @@ bool load_file(const std::string& path, plainroot_image* image,
       *error = "image extension does not match file content: " + path;
     return false;
   }
-  return load_seekable_reader(reader.c_handle(), format, image, error);
+  if (format == PLAINROOT_IMAGE_FORMAT_SVG)
+    return load_svg(reader.c_handle(), image, target_width_px,
+                    target_height_px, error);
+  return load_seekable_reader(reader.c_handle(), format, image, error,
+                              target_width_px, target_height_px);
 }
 
 }  // namespace plainroot::image::internal
@@ -228,16 +261,44 @@ extern "C" uint32_t plainroot_image_abi_version(void) {
 extern "C" plainroot_image_result_v1 plainroot_image_load_file_v1(
     const char* path, plainroot_image** output, char* error_buffer,
     size_t error_buffer_size) {
+  const plainroot_image_decode_options_v1 options{
+      sizeof(plainroot_image_decode_options_v1), 0, 0};
+  return plainroot_image_load_file_with_options_v1(
+      path, &options, output, error_buffer, error_buffer_size);
+}
+
+extern "C" plainroot_image_result_v1
+plainroot_image_load_file_with_options_v1(
+    const char* path, const plainroot_image_decode_options_v1* options,
+    plainroot_image** output, char* error_buffer,
+    size_t error_buffer_size) {
   if (output != nullptr) *output = nullptr;
-  if (path == nullptr || output == nullptr || path[0] == '\0') {
+  if (path == nullptr || output == nullptr || path[0] == '\0' ||
+      options == nullptr || options->struct_size < sizeof(*options) ||
+      ((options->target_width_px == 0) !=
+       (options->target_height_px == 0))) {
     set_error(error_buffer, error_buffer_size,
-              "a non-empty image path is required");
+              "a non-empty image path, valid options, and output are required");
     return PLAINROOT_IMAGE_RESULT_INVALID_ARGUMENT;
+  }
+  if (options->target_width_px >
+          plainroot::image::internal::kMaxImageDimension ||
+      options->target_height_px >
+          plainroot::image::internal::kMaxImageDimension ||
+      (options->target_width_px != 0 &&
+       static_cast<uint64_t>(options->target_width_px) *
+               options->target_height_px >
+           plainroot::image::internal::kMaxImagePixels)) {
+    set_error(error_buffer, error_buffer_size,
+              "requested image dimensions are too large");
+    return PLAINROOT_IMAGE_RESULT_TOO_LARGE;
   }
   try {
     auto image = std::make_unique<plainroot_image>();
     std::string error;
-    if (!plainroot::image::internal::load_file(path, image.get(), &error)) {
+    if (!plainroot::image::internal::load_file(
+            path, image.get(), options->target_width_px,
+            options->target_height_px, &error)) {
       set_error(error_buffer, error_buffer_size, error);
       return classify_error(error);
     }

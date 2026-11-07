@@ -54,13 +54,23 @@ bool load_jxl(plainroot_core_stream_reader* reader, plainroot_image* image,
               std::string* error);
 bool load_tiff(plainroot_core_stream_reader* reader, plainroot_image* image,
                std::string* error);
+bool load_svg(plainroot_core_stream_reader* reader, plainroot_image* image,
+              uint32_t target_width_px, uint32_t target_height_px,
+              std::string* error);
+bool load_icon_container(plainroot_core_stream_reader* reader,
+                         plainroot_image_format_v1 format,
+                         plainroot_image* image, uint32_t target_width_px,
+                         uint32_t target_height_px, std::string* error);
 bool load_reader(plainroot_core_stream_reader* reader,
                  plainroot_image_format_v1 format, plainroot_image* image,
                  std::string* error);
 bool load_seekable_reader(plainroot_core_stream_reader* reader,
                           plainroot_image_format_v1 format,
-                          plainroot_image* image, std::string* error);
+                          plainroot_image* image, std::string* error,
+                          uint32_t target_width_px = 0,
+                          uint32_t target_height_px = 0);
 bool load_file(const std::string& path, plainroot_image* image,
+               uint32_t target_width_px, uint32_t target_height_px,
                std::string* error);
 
 }  // namespace plainroot::image::internal

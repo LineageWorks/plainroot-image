@@ -18,6 +18,14 @@ enum class Format : uint32_t {
   webp = PLAINROOT_IMAGE_FORMAT_WEBP,
   jpeg_xl = PLAINROOT_IMAGE_FORMAT_JPEG_XL,
   tiff = PLAINROOT_IMAGE_FORMAT_TIFF,
+  svg = PLAINROOT_IMAGE_FORMAT_SVG,
+  ico = PLAINROOT_IMAGE_FORMAT_ICO,
+  icns = PLAINROOT_IMAGE_FORMAT_ICNS,
+};
+
+struct DecodeOptions {
+  uint32_t target_width_px = 0;
+  uint32_t target_height_px = 0;
 };
 
 class PLAINROOT_IMAGE_API Image final {
@@ -41,6 +49,8 @@ class PLAINROOT_IMAGE_API Image final {
 
   static bool load_file(std::string_view path, Image* output,
                         std::string* error = nullptr);
+  static bool load_file(std::string_view path, const DecodeOptions& options,
+                        Image* output, std::string* error = nullptr);
   static bool load_reader(plainroot::core::stream::Reader& reader,
                           Format format, Image* output,
                           std::string* error = nullptr);

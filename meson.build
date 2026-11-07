@@ -1,7 +1,7 @@
 project(
   'plainroot-image',
   'cpp',
-  version: '0.4.0',
+  version: '0.5.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -17,6 +17,7 @@ jpeg_dep = dependency('libjpeg', version: '>= 3.0')
 webp_dep = dependency('libwebp', version: '>= 1.2.0')
 jxl_dep = dependency('libjxl', version: '>= 0.7.0')
 tiff_dep = dependency('libtiff-4', version: '>= 4.5.0')
+rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
 core_dep = dependency('plainroot-core', version: '>= 0.6.0')
 cpp = meson.get_compiler('cpp')
 
@@ -55,8 +56,10 @@ image_library = library(
   'src/webp_decoder.cpp',
   'src/jxl_decoder.cpp',
   'src/tiff_decoder.cpp',
+  'src/svg_decoder.cpp',
+  'src/icon_container_decoder.cpp',
   dependencies: [core_dep, png_dep, jpeg_dep, gif_dep, webp_dep, jxl_dep,
-                 tiff_dep],
+                 tiff_dep, rsvg_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_IMAGE_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -75,8 +78,8 @@ pkg = import('pkgconfig')
 pkg.generate(
   image_library,
   name: 'plainroot-image',
-  description: 'PNG, JPEG, GIF, BMP, WebP, JPEG XL, and TIFF decoding to ' +
-              'owned RGBA8 images ' +
+  description: 'PNG, JPEG, GIF, BMP, WebP, JPEG XL, TIFF, SVG, ICO, and ICNS ' +
+              'decoding to owned RGBA8 images ' +
               'for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
@@ -90,6 +93,8 @@ image_stream_test = executable(
   'tests/bmp_gif_test.cpp',
   'tests/webp_jpeg_xl_test.cpp',
   'tests/tiff_test.cpp',
+  'tests/svg_test.cpp',
+  'tests/icon_containers_test.cpp',
   link_with: image_library,
   dependencies: [core_dep, png_dep, jpeg_dep, gif_dep, webp_dep, jxl_dep,
                  tiff_dep],
@@ -101,3 +106,5 @@ test('plainroot-image BMP and GIF', image_stream_test, args: ['bmp-gif'])
 test('plainroot-image WebP and JPEG XL', image_stream_test,
      args: ['webp-jxl'])
 test('plainroot-image TIFF', image_stream_test, args: ['tiff'])
+test('plainroot-image SVG', image_stream_test, args: ['svg'])
+test('plainroot-image icon containers', image_stream_test, args: ['icons'])
