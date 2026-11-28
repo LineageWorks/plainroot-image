@@ -122,6 +122,7 @@ image_stream_test = executable(
                  openexr_dep],
   include_directories: include_directories('include'),
   install: false,
+  build_by_default: get_option('build_tests'),
 )
 test('plainroot-image PNG and JPEG', image_stream_test, args: ['png-jpeg'])
 test('plainroot-image BMP and GIF', image_stream_test, args: ['bmp-gif'])
