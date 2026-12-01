@@ -149,6 +149,10 @@ std::vector<uint8_t> encode_jxl(const std::vector<uint8_t> &rgba,
                  static_cast<int>(JxlEncoderGetError(encoder)));
     return {};
   }
+  // Use a high-quality lossy fixture so encoder defaults do not determine
+  // whether the decoded gradient meets this test's channel-error bound.
+  if (!lossless && JxlEncoderSetFrameDistance(settings, 0.1F) != JXL_ENC_SUCCESS)
+    return {};
   JxlPixelFormat pixel_format{4, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 0};
   if (JxlEncoderAddImageFrame(settings, &pixel_format, rgba.data(),
                               rgba.size()) != JXL_ENC_SUCCESS) {

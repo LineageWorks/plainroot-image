@@ -200,7 +200,7 @@ int gif_test_write(GifFileType *gif, const GifByteType *bytes, int count) {
 
 std::vector<uint8_t> encode_gif(uint32_t width, uint32_t height,
                                 bool local_palette, bool interlaced,
-                                bool transparent) {
+                                bool transparent, uint32_t left = 0) {
   GifColorType global_colors[4]{
       {255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 255}};
   GifColorType local_colors[4]{
@@ -218,8 +218,8 @@ std::vector<uint8_t> encode_gif(uint32_t width, uint32_t height,
   }
   EGifSetGifVersion(gif, true);
   bool valid =
-      EGifPutScreenDesc(gif, static_cast<int>(width), static_cast<int>(height),
-                        2, 0, local_palette ? nullptr : palette) == GIF_OK;
+      EGifPutScreenDesc(gif, static_cast<int>(width + left), static_cast<int>(height),
+                        2, 1, local_palette ? nullptr : palette) == GIF_OK;
   if (valid && transparent) {
     const GifByteType control[4]{1, 0, 0, 3};
     valid = EGifPutExtensionLeader(gif, GRAPHICS_EXT_FUNC_CODE) == GIF_OK &&
@@ -227,7 +227,7 @@ std::vector<uint8_t> encode_gif(uint32_t width, uint32_t height,
             EGifPutExtensionTrailer(gif) == GIF_OK;
   }
   valid =
-      valid && EGifPutImageDesc(gif, 0, 0, static_cast<int>(width),
+      valid && EGifPutImageDesc(gif, static_cast<int>(left), 0, static_cast<int>(width),
                                 static_cast<int>(height), interlaced,
                                 local_palette ? palette : nullptr) == GIF_OK;
 
@@ -260,6 +260,9 @@ std::vector<uint8_t> encode_gif(uint32_t width, uint32_t height,
 bool test_bmp_gif() {
   const auto bmp = make_bmp();
   const auto bmp_top_down = make_bmp(true);
+  const auto offset_frame = encode_gif(1, 1, false, false, false, 1);
+  if (!test_reader_format(offset_frame, plainroot::image::Format::gif,
+                          {0, 255, 0, 255, 255, 0, 0, 255}, 2, 1)) return false;
   const auto gif_global = encode_gif(2, 2, false, false, false);
   const auto gif_local_interlaced = encode_gif(8, 8, true, true, true);
   const auto gif_oversized = encode_gif(16385, 1, false, false, false);

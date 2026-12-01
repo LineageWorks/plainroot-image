@@ -206,6 +206,18 @@ bool load_gif(plainroot_core_stream_reader* reader, plainroot_image* image,
   image->width = static_cast<uint32_t>(gif->file->SWidth);
   image->height = static_cast<uint32_t>(gif->file->SHeight);
   image->rgba.assign(image_bytes, 0);
+  const auto *global = gif->file->SColorMap;
+  if (!has_transparency && (frame_width != image->width || frame_height != image->height) &&
+      global && gif->file->SBackGroundColor >= 0 &&
+      gif->file->SBackGroundColor < global->ColorCount) {
+    const auto &background = global->Colors[gif->file->SBackGroundColor];
+    for (size_t offset = 0; offset < image_bytes; offset += 4) {
+      image->rgba[offset] = background.Red;
+      image->rgba[offset + 1] = background.Green;
+      image->rgba[offset + 2] = background.Blue;
+      image->rgba[offset + 3] = 255;
+    }
+  }
   std::vector<GifPixelType> row(frame_width);
   if (!frame.Interlace) {
     for (uint32_t y = 0; y < frame_height; ++y) {
