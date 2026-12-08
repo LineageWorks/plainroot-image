@@ -1,3 +1,12 @@
+/**
+ * @file
+ * @brief Synchronous decoding into owned, immutable RGBA8 images.
+ *
+ * Decode from a path or a Core reader, borrow the pixels while the image is
+ * alive, and destroy the image when the consumer finishes with it. The caller
+ * manages any subsequent renderer upload.
+ */
+
 #ifndef PLAINROOT_IMAGE_IMAGE_H
 #define PLAINROOT_IMAGE_IMAGE_H
 
@@ -24,6 +33,7 @@ extern "C" {
 
 #define PLAINROOT_IMAGE_ABI_VERSION 1u
 
+/** Owned decoded image that supplies the storage for borrowed pixel views. */
 typedef struct plainroot_image plainroot_image;
 
 typedef enum plainroot_image_result_v1 {
@@ -58,7 +68,7 @@ typedef enum plainroot_image_format_v1 {
   PLAINROOT_IMAGE_FORMAT_RADIANCE_HDR = 18,
 } plainroot_image_format_v1;
 
-/* Optional size hint for vector and icon-container files. Set both dimensions
+/** Optional size hint for vector and icon-container files. Set both dimensions
  * to zero to use the SVG's intrinsic size or the largest available icon
  * representation. If both are nonzero, SVG is rasterized into this viewport
  * and ICO/ICNS select the closest available representation. Raster formats
@@ -69,7 +79,7 @@ typedef struct plainroot_image_decode_options_v1 {
   uint32_t target_height_px;
 } plainroot_image_decode_options_v1;
 
-/* The pixel pointer is borrowed from the immutable image and remains valid
+/** The pixel pointer is borrowed from the immutable image and remains valid
  * until plainroot_image_destroy. Pixels are straight-alpha RGBA8, top row first. */
 typedef struct plainroot_image_data_v1 {
   uint32_t struct_size;
@@ -81,7 +91,7 @@ typedef struct plainroot_image_data_v1 {
 } plainroot_image_data_v1;
 
 PLAINROOT_IMAGE_API uint32_t plainroot_image_abi_version(void);
-/* Supports PNG, JPEG, GIF, BMP, WebP, JPEG XL, TIFF, static SVG, ICO, ICNS,
+/** Supports PNG, JPEG, GIF, BMP, WebP, JPEG XL, TIFF, static SVG, ICO, ICNS,
  * AVIF, HEIF/HEIC, Camera RAW, JPEG 2000, TGA, Netpbm, OpenEXR, and Radiance
  * HDR. Animated and multi-page formats return their first still image.
  * General dimensions are limited to 16384 on either side and 64 million
@@ -92,7 +102,7 @@ PLAINROOT_IMAGE_API uint32_t plainroot_image_abi_version(void);
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_file_v1(
     const char *path, plainroot_image **image, char *error_buffer,
     size_t error_buffer_size);
-/* Like load_file_v1, with a preferred rasterization/representation size for
+/** Like load_file_v1, with a preferred rasterization/representation size for
  * SVG, ICO, and ICNS. The options structure must be at least its declared
  * size and its target dimensions must either both be zero or both be set. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1
@@ -100,20 +110,26 @@ plainroot_image_load_file_with_options_v1(
     const char *path, const plainroot_image_decode_options_v1 *options,
     plainroot_image **image, char *error_buffer,
     size_t error_buffer_size);
-/* Decodes formats from the reader's current position without seeking. The
+/** Decodes formats from the reader's current position without seeking. The
  * reader is borrowed, consumed synchronously, and must not be used
  * concurrently. TIFF, ICO, and ICNS require load_seekable_reader_v1. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_load_reader_v1(
     plainroot_core_stream_reader *reader, plainroot_image_format_v1 format,
     plainroot_image **image, char *error_buffer, size_t error_buffer_size);
-/* Like load_reader_v1, but permits decoders that need seeking. The reader must
+/** Like load_reader_v1, but permits decoders that need seeking. The reader must
  * advertise the SEEKABLE capability. */
 PLAINROOT_IMAGE_API plainroot_image_result_v1
 plainroot_image_load_seekable_reader_v1(
     plainroot_core_stream_reader *reader, plainroot_image_format_v1 format,
     plainroot_image **image, char *error_buffer, size_t error_buffer_size);
+/** Borrow an immutable pixel view for the lifetime of the image.
+ * @param[in] image Decoded image.
+ * @param[in,out] data Destination with its structure size set by the caller.
+ * @see plainroot_image_data_v1
+ */
 PLAINROOT_IMAGE_API plainroot_image_result_v1 plainroot_image_get_data_v1(
     const plainroot_image *image, plainroot_image_data_v1 *data);
+/** Release the image and all stored pixel bytes. */
 PLAINROOT_IMAGE_API void plainroot_image_destroy(plainroot_image *image);
 
 #ifdef __cplusplus

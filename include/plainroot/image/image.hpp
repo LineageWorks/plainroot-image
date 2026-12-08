@@ -1,3 +1,8 @@
+/**
+ * @file
+ * @brief C++ ownership and access helpers for decoded images.
+ */
+
 #ifndef PLAINROOT_IMAGE_IMAGE_HPP
 #define PLAINROOT_IMAGE_IMAGE_HPP
 
